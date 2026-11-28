@@ -26,6 +26,8 @@ import {
  * @property {string} name
  * @property {SpawnEntry[]} [spawns]
  * @property {{ action: string, [key: string]: unknown }[]} [onClear]
+ * @property {boolean} [clearReward] Drops a luck-rolled reward (Config.js ROOM_CLEAR_REWARDS) when
+ *     its enemies are defeated. Default: on, unless the chamber sets its own onClear.
  * @property {number | number[]} [floors]
  * @property {number} [weight]
  * @property {string} [kind]
@@ -94,6 +96,7 @@ export default class ChamberBlueprint {
     /** @type {SpawnPoint[]} */ spawns;
     /** @type {CompiledClearAction[]} */ clearActions;
     /** @type {number[] | null} */ floors;
+    /** @type {boolean} */ clearReward;
 
     /**
      * @param {number} id
@@ -115,6 +118,10 @@ export default class ChamberBlueprint {
         this.name = `${template.name} [${DIR_NAMES.filter(direction => doors[direction]).join(" ") || "no doors"}]`;
         this.spawns = this.#buildSpawns(template);
         this.clearActions = this.#buildClearActions(template);
+        this.clearReward = template.clearReward ?? this.clearActions.length === 0;
+        if (typeof this.clearReward !== "boolean") {
+            throw new Error(`Chamber "${template.name}": clearReward must be true or false.`);
+        }
     }
 
     static doorVariantsFor(template) {

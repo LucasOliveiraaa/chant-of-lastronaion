@@ -6,6 +6,7 @@ import Input from "../../../engine/input/Input.js";
 import RectTransform from "../../../engine/ui/RectTransform.js";
 import UIElement from "../../../engine/ui/UIElement.js";
 import { PIXEL_FONT } from "../Config.js";
+import { HUD_TAG } from "./Hud.js";
 
 const INTERACT_KEY = "KeyF";
 const NEXT_KEY = "Space";
@@ -91,7 +92,7 @@ export class ItemSelectionManager extends Component {
     }
 
     start() {
-        const ui = GameObject.findWithTag("ui");
+        const ui = GameObject.findWithTag(HUD_TAG);
         const rt = this.gameObject.transform;
         if (ui) rt.setParent(ui.transform, false);
         rt.anchorMin.set(0, 0);

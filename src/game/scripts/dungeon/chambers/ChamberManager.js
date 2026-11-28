@@ -11,6 +11,8 @@ import { loadRoomWallSprites, ROOM_ART_SIZE } from "../RoomVisuals.js";
 import EnemyState from "../../enemy/EnemyState.js";
 import { TILE_WIDTH, ROOM_WIDTH, ROOM_HEIGHT, ROOM_ART_SCALE_X, ROOM_ART_SCALE_Y } from "../../Config.js";
 import { DIRECTIONS, DIR_NAMES } from "../Directions.js";
+import { dropRoomReward } from "../../items/Loot.js";
+import { instantiateCentered } from "../../items/Drops.js";
 
 const ROOM_PIXEL_WIDTH = ROOM_WIDTH * TILE_WIDTH;
 const ROOM_PIXEL_HEIGHT = ROOM_HEIGHT * TILE_WIDTH;
@@ -40,6 +42,8 @@ export function isWallTile(x, y) {
  * @property {Set<number>} consumed
  * @property {boolean} cleared
  * @property {Map<number, SpawnSnapshot>} live
+ * @property {{ prefab: import("../../../../engine/core/Prefab.js").default, snapshot: SpawnSnapshot }[]} drops
+ *     What was dropped in the room (loot, chest contents) and is still on the floor.
  */
 
 /** Builds one fixed-size room from a chamber's contents and directional exits. */
@@ -57,6 +61,8 @@ export default class ChamberManager extends Component {
 
     /** @type {{ index: number, category: string, gameObject: GameObject }[]} */
     #spawned = [];
+    /** Things dropped in the room at run time (not from the blueprint). */
+    #drops = [];
     #doors = [];
     #doorVisuals = new Map();
     #roomArt = [];
@@ -107,6 +113,7 @@ export default class ChamberManager extends Component {
         this.#buildWallColliders();
         this.#buildDoors();
         this.#spawnPoints("enter");
+        this.#restoreDrops();
 
         if (this.cleared) {
             this.#spawnPoints("clear");
@@ -133,7 +140,51 @@ export default class ChamberManager extends Component {
         for (const { index, gameObject } of this.#spawned) {
             if (!gameObject.isDestroyed) live.set(index, snapshot(gameObject));
         }
-        return { consumed: this.collectConsumedSpawns(), cleared: this.cleared, live };
+        const drops = this.#drops
+            .filter(({ gameObject }) => !gameObject.isDestroyed)
+            .map(({ prefab, gameObject }) => ({ prefab, snapshot: snapshot(gameObject) }));
+        return { consumed: this.collectConsumedSpawns(), cleared: this.cleared, live, drops };
+    }
+
+    /**
+     * Drops a prefab centered on `center` (world space) into the room: it belongs to the
+     * chamber, and is still there when the player comes back, until picked up.
+     */
+    dropItem(prefab, center) {
+        const gameObject = instantiateCentered(prefab, center);
+        gameObject.transform.setParent(this.gameObject.transform, true);
+        this.#drops.push({ prefab, gameObject });
+        return gameObject;
+    }
+
+    #restoreDrops() {
+        for (const { prefab, snapshot: saved } of this.savedState?.drops ?? []) {
+            const gameObject = GameObject.instantiate(prefab, this.gameObject.transform, false);
+            restore(gameObject, saved);
+            this.#drops.push({ prefab, gameObject });
+        }
+    }
+
+    /**
+     * World-space center of the free interior tile nearest the room's center: no wall, no
+     * obstacle, nothing from the blueprint on it.
+     */
+    freeSpotNearCenter() {
+        const taken = new Set();
+        for (const { x, y, spawn } of this.blueprint.spawnPoints()) {
+            if (spawn.category === "obstacle" || spawn.category === "item") taken.add(`${Math.round(x)},${Math.round(y)}`);
+        }
+        const cx = Math.floor(ROOM_WIDTH / 2);
+        const cy = Math.floor(ROOM_HEIGHT / 2);
+        const tiles = [];
+        for (let y = 1; y < ROOM_HEIGHT - 1; y++) {
+            for (let x = 1; x < ROOM_WIDTH - 1; x++) {
+                if (!taken.has(`${x},${y}`)) tiles.push({ x, y, d: (x - cx) ** 2 + (y - cy) ** 2 });
+            }
+        }
+        tiles.sort((a, b) => a.d - b.d);
+        const tile = tiles[0] ?? { x: cx, y: cy };
+        return this.spawnCenter(tile.x, tile.y);
     }
 
     spawnPosition(x, y) {
@@ -231,9 +282,24 @@ export default class ChamberManager extends Component {
             door.transform.setParent(this.gameObject.transform, false);
             const roomDoor = door.getComponent(RoomDoor);
             roomDoor.configure(direction, this.position, tile);
+            roomDoor.keyLocked = !!this.dungeon?.isKeyLocked(this.position, direction);
             this.#doors.push(roomDoor);
             this.#buildDoorVisual(direction, tile);
+            const visual = this.#doorVisuals.get(direction);
+            if (visual) visual.keyLocked = roomDoor.keyLocked;
         }
+    }
+
+    /** Opens a door that needed a key (the key was just used on it). */
+    unlockDoor(direction) {
+        const door = this.#doors.find(candidate => candidate.direction === direction);
+        if (!door) return;
+        door.keyLocked = false;
+        door.setLocked(this.#locked);
+        const visual = this.#doorVisuals.get(direction);
+        if (!visual) return;
+        visual.setKeyLocked(false);
+        if (!this.#locked) visual.open();
     }
 
     // The door's artwork covers its whole tile.
@@ -271,8 +337,9 @@ export default class ChamberManager extends Component {
     #setLocked(locked) {
         this.#locked = locked;
         for (const door of this.#doors) door.setLocked(locked);
+        // A door that needs a key stays shut either way.
         for (const visual of this.#doorVisuals.values()) {
-            if (locked) visual.close();
+            if (locked || visual.keyLocked) visual.close();
             else visual.open();
         }
     }
@@ -284,6 +351,8 @@ export default class ChamberManager extends Component {
 
         const context = { chamber: this, dungeon: this.dungeon, player: GameObject.findWithTag("player") };
         for (const { action, data } of this.blueprint.clearActions) action.run?.(context, data);
+        // Only a fight earns it: rooms without enemies clear as soon as they're entered.
+        if (this.blueprint.clearReward && this.blueprint.hasEnemies) dropRoomReward(this.freeSpotNearCenter(), this);
         this.notify("ChamberCleared", this);
     }
 }

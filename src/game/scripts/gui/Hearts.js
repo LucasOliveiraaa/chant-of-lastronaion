@@ -5,6 +5,15 @@ import Prefab from "../../../engine/core/Prefab.js";
 import RectTransform from "../../../engine/ui/RectTransform.js";
 import PlayerState from "../player/PlayerState.js";
 import UISprite from "../../../engine/ui/UISprite.js";
+import { HUD_TAG } from "./Hud.js";
+import { PIXEL } from "./Minimap.js";
+import { SLOT_MARGIN, SLOT_SIZE } from "./WeaponSlot.js";
+
+// One sprite pixel per HUD pixel (the sheet's hearts are 16 px).
+const HEART_SIZE = 16 * PIXEL;
+const HEARTS_PER_ROW = 8;
+// Right of the weapon slot, centered on it while they fit in its height.
+const START_X = SLOT_MARGIN + SLOT_SIZE + 2 * PIXEL;
 
 function createHeart() {
     return new GameObject("Heart", RectTransform, UISprite);
@@ -21,7 +30,7 @@ export class HeartsManager extends Component {
         this.empty = sps[2];
 
         this.player = GameObject.findWithTag("player");
-        this.ui = GameObject.findWithTag("ui");
+        this.ui = GameObject.findWithTag(HUD_TAG);
         this.playerState = this.player.getComponent(PlayerState);
 
         this.hearts = [];
@@ -58,8 +67,9 @@ export class HeartsManager extends Component {
             this.heartState.push(0);
         }
 
-        if (this.previousHealth !== health) {
+        if (this.previousHealth !== health || this.previousMax !== this.playerState.maxHealth) {
             this.previousHealth = health;
+            this.previousMax = this.playerState.maxHealth;
             this.updateHearts();
         }
     }
@@ -71,29 +81,26 @@ export class HeartsManager extends Component {
             heart.destroy();
         }
 
-        const GAP = 0;
-        const START_X = 50;
-        const START_Y = 25;
-
-        const heartWidth = 50;
-        const heartHeight = 50;
+        const rows = Math.max(1, Math.ceil(this.heartState.length / HEARTS_PER_ROW));
+        const startY = SLOT_MARGIN + Math.max(0, Math.round((SLOT_SIZE - rows * HEART_SIZE) / 2));
 
         this.hearts = [];
-        let x = START_X;
-        for (const state of this.heartState) {
+        this.heartState.forEach((state, index) => {
             const heart = createHeart();
             const rt = heart.transform;
             rt.setParent(this.ui.transform, false);
             rt.anchorMin.set(0, 0);
             rt.anchorMax.set(0, 0);
             rt.pivot.set(0, 0);
-            rt.anchoredPosition.set(x, START_Y);
-            rt.sizeDelta.set(heartWidth, heartHeight);
+            rt.anchoredPosition.set(
+                START_X + (index % HEARTS_PER_ROW) * HEART_SIZE,
+                startY + Math.floor(index / HEARTS_PER_ROW) * HEART_SIZE
+            );
+            rt.sizeDelta.set(HEART_SIZE, HEART_SIZE);
             const sprite = heart.getComponent(UISprite);
             sprite.setSprite(state === 1 ? this.full : state === 0.5 ? this.half : this.empty);
             this.hearts.push(heart);
-            x += heartWidth + GAP;
-        }
+        });
     }
 }
 

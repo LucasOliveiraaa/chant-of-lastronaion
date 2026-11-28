@@ -8,6 +8,7 @@ import Rigidbody from "../../../engine/physics/Rigidbody.js";
 import SolidRenderer from "../../../engine/rendering/SolidRenderer.js";
 import EnemyState from "../enemy/EnemyState.js";
 import PlayerState from "../player/PlayerState.js";
+import ItemBody from "../items/ItemBody.js";
 
 const EPSILON = 1e-6;
 
@@ -85,14 +86,22 @@ export default class Projectile extends Component {
 
     start() {
         this.rb = this.gameObject.getComponent(Rigidbody);
-        this.rb.velocity = this.direction.multiply(this.speed);
+        this.rb.velocity = this.direction.multiply(this.speed * this.#slow);
+    }
+
+    // Enemy projectiles slow down with the enemies (the Hourglass).
+    get #slow() {
+        return this.side === Projectile.ENEMY ? EnemyState.slowFactor : 1;
     }
 
     // Runs right after the physics step that moved it, so elapsed time maps exactly to distance.
+    // Elapsed time is counted at the projectile's own pace, so a slowed one still flies its range.
     fixedUpdate() {
+        const slow = this.#slow;
+        this.rb.velocity = this.direction.multiply(this.speed * slow);
         if (this.lifetime === Infinity) return;
 
-        const dt = Time.deltaTime;
+        const dt = Time.deltaTime * slow;
         this.#elapsed += dt;
 
         const remaining = this.lifetime - this.#elapsed;
@@ -100,7 +109,7 @@ export default class Projectile extends Component {
             this.gameObject.destroy();
         } else if (remaining < dt) {
             // Shorten the last step so it stops on its range instead of overshooting it.
-            this.rb.velocity = this.direction.multiply(this.speed * remaining / dt);
+            this.rb.velocity = this.direction.multiply(this.speed * slow * remaining / dt);
         }
     }
 
@@ -109,6 +118,13 @@ export default class Projectile extends Component {
         if (!other || this.side === null || this.isDestroyed) return;
         // Doors, pickups and other projectiles don't stop it.
         if (collider.isTrigger || other.getComponent(Projectile)) return;
+
+        // Items on the floor are knocked along and let it through.
+        const item = other.getComponent(ItemBody);
+        if (item) {
+            item.push(this.direction);
+            return;
+        }
 
         const player = other.getComponent(PlayerState);
         const enemy = other.getComponent(EnemyState);

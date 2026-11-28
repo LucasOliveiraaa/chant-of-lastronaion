@@ -170,6 +170,7 @@ export class SkeletonKingController extends Component {
 export class SkeletonKingPrefab extends EnemyPrefab {
     constructor() {
         super("Skeleton King", { size: 48, color: COLOR, health: 15 }, Chaser, ContactDamage, SkeletonKingController);
+        this.getComponent(EnemyState).loot = EnemyState.LOOT_BOSS;
         this.getComponent(Chaser).speed = speedOf(0.65);
         this.getComponent(ContactDamage).damage = 0.5;
     }

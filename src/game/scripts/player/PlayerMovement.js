@@ -70,7 +70,7 @@ export default class PlayerMovement extends Component {
         const vertical = Input.getAxis("Vertical");
         const dir = new Vector2(horizontal, vertical).normalize();
 
-        this.rb.velocity = dir.multiply(SPEED);
+        this.rb.velocity = dir.multiply(SPEED * (this.playerState?.speedMultiplier ?? 1));
 
         const direction = this.getDirectionFromInput(horizontal, vertical);
         this.anim.setAnimation(direction);

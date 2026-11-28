@@ -3,7 +3,7 @@ import { FLOOR_COUNT } from "../../Config.js";
 import { WALL_STYLES } from "../RoomVisuals.js";
 import {
     Zombie, Skeleton, Ogre, Ghost, SkeletonKing,
-    Heart, HalfHeart, Chest, Pillar, HalfWall, Stairs, Statue,
+    Heart, HalfHeart, Chest, LockedChest, RandomItem, Pillar, HalfWall, Stairs, Statue,
 } from "../spawns/Spawns.js";
 
 // Each definition describes one fixed 15x9 room. Walls, floor, and door openings are
@@ -77,8 +77,9 @@ CHAMBERS.add({
         { type: Pillar, x: 4, y: 6 },
         { type: Pillar, x: 10, y: 6 },
         { type: Chest, x: 5.5, y: 3.5 },
-        { type: Chest, x: 8.5, y: 4.5 },
+        { type: LockedChest, x: 8.5, y: 4.5 },
         { type: Heart, x: 7, y: 1.5 },
+        { type: RandomItem, x: 7, y: 6 },
     ],
 });
 
@@ -89,7 +90,8 @@ CHAMBERS.add({
     wallStyle: WALL_STYLES.BRICKS,
     spawns: [
         { type: HalfHeart, x: 4, y: 4 },
-        { type: Chest, x: 7, y: 4 },
+        { type: RandomItem, x: 7, y: 3 },
+        { type: Chest, x: 7, y: 5 },
         { type: HalfHeart, x: 10, y: 4 },
     ],
 });

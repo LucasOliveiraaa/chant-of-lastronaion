@@ -7,13 +7,16 @@ import DungeonManager from "../dungeon/DungeonManager.js";
 import PlayerState from "../player/PlayerState.js";
 import { chamberState, drawPixelChamber } from "./Chamber.js";
 import { ROOM_HEIGHT } from "../Config.js";
+import { HUD_TAG } from "./Hud.js";
 
 export const PIXEL = 3;
 const ROOM_PX = ROOM_HEIGHT * PIXEL;
 
-const PANEL_WIDTH = 54 * PIXEL;
-const PANEL_HEIGHT = 54 * PIXEL;
-const PANEL_MARGIN = 4 * PIXEL;
+// Square, in the top-right corner (the held items line up below it).
+export const PANEL_SIZE = 54 * PIXEL;
+export const PANEL_MARGIN = 4 * PIXEL;
+const PANEL_WIDTH = PANEL_SIZE;
+const PANEL_HEIGHT = PANEL_SIZE;
 
 export const PANEL_BG = "#00000066";
 const FRAME_OUTER = "#0a0907";
@@ -70,7 +73,7 @@ class MinimapElement extends UIElement {
 
 export class MinimapManager extends Component {
     start() {
-        this.ui = GameObject.findWithTag("ui");
+        this.ui = GameObject.findWithTag(HUD_TAG);
         this.player = GameObject.findWithTag("player");
         this.playerState = this.player?.getComponent(PlayerState) ?? null;
         this.dungeon = DungeonManager.instance;
@@ -89,9 +92,11 @@ export class MinimapManager extends Component {
         // A new floor is a new dungeon, even if the instance number is the same.
         const instance = this.playerState?.currentChamber?.instance ?? null;
         const result = this.dungeon?.result ?? null;
-        if (instance !== this.lastInstance || result !== this.lastResult) {
+        const compass = this.playerState?.compass ?? 0;
+        if (instance !== this.lastInstance || result !== this.lastResult || compass !== this.lastCompass) {
             this.lastInstance = instance;
             this.lastResult = result;
+            this.lastCompass = compass;
             this.refresh();
         }
     }
@@ -118,6 +123,12 @@ export class MinimapManager extends Component {
             if (this.playerState) {
                 for (const instance of this.playerState.visitedChambers) instances.push(instance);
                 for (const instance of this.playerState.discoveredChambers) instances.push(instance);
+                // The Compass shows the whole floor.
+                if (this.playerState.compass) {
+                    for (const room of this.dungeon?.result?.rooms ?? []) {
+                        if (!instances.includes(room.instance)) instances.push(room.instance);
+                    }
+                }
             }
             this.element.state = {
                 dungeon: this.dungeon,

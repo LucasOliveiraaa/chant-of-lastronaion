@@ -197,6 +197,7 @@ export class GhostController extends Component {
 export class GhostPrefab extends EnemyPrefab {
     constructor() {
         super("Ghost", { size: 40, color: COLOR, health: 15 }, ContactDamage, GhostController);
+        this.getComponent(EnemyState).loot = EnemyState.LOOT_BOSS;
         this.getComponent(GhostController).speed = speedOf(0.5);
     }
 }

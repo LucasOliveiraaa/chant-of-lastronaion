@@ -1,4 +1,3 @@
-import Component from "../../../../engine/core/Component.js";
 import GameObject from "../../../../engine/core/GameObject.js";
 import Prefab from "../../../../engine/core/Prefab.js";
 import Vector2 from "../../../../engine/math/Vector2.js";
@@ -6,10 +5,10 @@ import Collider from "../../../../engine/physics/Collider.js";
 import Renderer from "../../../../engine/rendering/Renderer.js";
 import SolidRenderer from "../../../../engine/rendering/SolidRenderer.js";
 import SpriteRenderer from "../../../../engine/rendering/SpriteRenderer.js";
-import Sprites from "../../../../engine/assets/Sprites.js";
 import EnemyState from "../../enemy/EnemyState.js";
 import Interactable from "../../items/Interactable.js";
-import { HeartPrefab } from "../../items/Heart.js";
+import { SheetSprite } from "../../items/SheetSprite.js";
+import { instantiateCentered } from "../../items/Drops.js";
 import DungeonManager from "../DungeonManager.js";
 import { TILE_WIDTH } from "../../Config.js";
 
@@ -74,99 +73,13 @@ function categoryOf(prefab) {
     return prefab.spawnCategory ?? SpawnCategory.ITEM;
 }
 
-// Instantiates the prefab so the middle of its rect lands on `center`.
-function instantiateCentered(prefab, center) {
-    const { scale } = prefab.transform;
-    return GameObject.instantiate(prefab, new Vector2(center.x - scale.x / 2, center.y - scale.y / 2), 0);
-}
-
-// ---- Sprites --------------------------------------------------------------------------
-
-// Sets the SpriteRenderer's sprite from a rect of a sprite sheet once the sheet is loaded.
-// Sheets and sprites load once, however many objects use them.
-export class SheetSprite extends Component {
-    path = "";
-    // Rect in the sheet, in sprite pixels.
-    position = Vector2.zero();
-    size = Vector2.zero();
-
-    static #loads = new Map();
-
-    start() {
-        const key = `${this.path}@${this.position.x},${this.position.y},${this.size.x},${this.size.y}`;
-        if (!SheetSprite.#loads.has(key)) {
-            SheetSprite.#loads.set(key, (async () => {
-                const sprites = Sprites.getInstance();
-                const sheet = await sprites.loadSpriteSheet(this.path, this.path);
-                return sprites.defineSprite(sheet, this.position, this.size, key);
-            })());
-        }
-
-        const renderer = this.gameObject.getComponent(SpriteRenderer);
-        SheetSprite.#loads.get(key).then(sprite => {
-            if (!this.gameObject.isDestroyed) renderer?.setSprite(sprite);
-        });
-    }
-}
-
-// Same sheet and slicing as the HUD (gui/Hearts.js), so both share the sprite ids.
-let heartSprites = null;
-function loadHeartSprites() {
-    heartSprites ??= (async () => {
-        const sprites = Sprites.getInstance();
-        const sheet = await sprites.loadSpriteSheet("assets/sprites/hearts.png");
-        return sprites.sliceSpriteSheet(sheet, 4, 7);
-    })();
-    return heartSprites;
-}
-
-const HEART_SPRITE = { [HeartPrefab.FULL]: 0, [HeartPrefab.HALF]: 1 };
-
-class HeartSprite extends Component {
-    type = HeartPrefab.FULL;
-
-    start() {
-        const renderer = this.gameObject.getComponent(SpriteRenderer);
-        loadHeartSprites().then(sprites => {
-            if (!this.gameObject.isDestroyed) renderer.setSprite(sprites[HEART_SPRITE[this.type]]);
-        });
-    }
-}
-
 // ---- Items ----------------------------------------------------------------------------
+// Pickups (hearts and keys, taken on touch), chests (opened with F; the locked one takes a
+// key) and every item from the pool, by id: `{ type: ItemPrefabs.coffee, x: 7, y: 4 }`.
 
-const HEART_SIZE = 24;
-
-class HeartSpawnPrefab extends HeartPrefab {
-    constructor(type) {
-        super(type);
-        this.transform.scale.set(HEART_SIZE, HEART_SIZE);
-        this.getComponent(SpriteRenderer).imageSmoothing = false;
-        this.addComponent(HeartSprite).type = type;
-    }
-}
-
-/** Heals a whole heart on touch. */
-export const Heart = new HeartSpawnPrefab(HeartPrefab.FULL);
-/** Heals half a heart on touch. */
-export const HalfHeart = new HeartSpawnPrefab(HeartPrefab.HALF);
-
-class ChestPrefab extends Prefab {
-    constructor() {
-        super("Chest", SolidRenderer, Interactable);
-        this.transform.scale.set(20, 20);
-        this.getComponent(SolidRenderer).color = "#8B5A2B";
-
-        const interactable = this.getComponent(Interactable);
-        interactable.displayName = "Baú";
-        interactable.onInteract = (it) => {
-            console.log(`Interagiu com ${it.label}`);
-            it.gameObject.destroy();
-        };
-    }
-}
-
-export const Chest = new ChestPrefab();
+export { SheetSprite } from "../../items/SheetSprite.js";
+export { HalfHeart, Heart, DoubleHeart, Key, CommonChest as Chest, LockedChest } from "../../items/Pickups.js";
+export { ItemPrefabs, RandomItem } from "../../items/ItemPool.js";
 
 // Leads up to the next floor. An exit chamber (kind "exit") needs one.
 class StairsPrefab extends Prefab {

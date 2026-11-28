@@ -14,7 +14,7 @@ export function chamberState(playerState, instance) {
     if (playerState?.visitedChambers?.has(instance)) {
         return playerState.currentChamber?.instance === instance ? "current" : "visited";
     }
-    if (playerState?.discoveredChambers?.has(instance)) return "discovered";
+    if (playerState?.discoveredChambers?.has(instance) || playerState?.compass) return "discovered";
     return "unknown";
 }
 

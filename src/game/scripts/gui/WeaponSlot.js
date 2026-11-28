@@ -6,9 +6,11 @@ import RectTransform from "../../../engine/ui/RectTransform.js";
 import UIElement from "../../../engine/ui/UIElement.js";
 import PlayerWeapon from "../player/PlayerWeapon.js";
 import { PIXEL, PANEL_BG, drawPanelFrame } from "./Minimap.js";
+import { HUD_TAG } from "./Hud.js";
 
-const SLOT_SIZE = 24 * PIXEL;
-const SLOT_MARGIN = 4 * PIXEL;
+// The top-left corner of the HUD: the hearts line up to its right, the stats below it.
+export const SLOT_SIZE = 24 * PIXEL;
+export const SLOT_MARGIN = 4 * PIXEL;
 // Frame (2 pixels) plus a pixel of breathing room around the icon.
 const ICON_INSET = 3 * PIXEL;
 
@@ -48,7 +50,7 @@ class WeaponSlotElement extends UIElement {
 
 export class WeaponSlotManager extends Component {
     start() {
-        this.ui = GameObject.findWithTag("ui");
+        this.ui = GameObject.findWithTag(HUD_TAG);
         this.element = null;
         this.createElement();
     }
@@ -65,10 +67,10 @@ export class WeaponSlotManager extends Component {
         const gameObject = new GameObject("Weapon Slot", RectTransform, WeaponSlotElement);
         const rt = gameObject.transform;
         rt.setParent(this.ui.transform, false);
-        rt.anchorMin.set(0, 1);
-        rt.anchorMax.set(0, 1);
-        rt.pivot.set(0, 1);
-        rt.anchoredPosition.set(SLOT_MARGIN, -SLOT_MARGIN);
+        rt.anchorMin.set(0, 0);
+        rt.anchorMax.set(0, 0);
+        rt.pivot.set(0, 0);
+        rt.anchoredPosition.set(SLOT_MARGIN, SLOT_MARGIN);
         rt.sizeDelta.set(SLOT_SIZE, SLOT_SIZE);
 
         this.element = gameObject.getComponent(WeaponSlotElement);

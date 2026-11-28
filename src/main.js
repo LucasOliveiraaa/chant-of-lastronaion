@@ -10,7 +10,10 @@ import { Hearts } from "./game/scripts/gui/Hearts.js";
 import { Minimap } from "./game/scripts/gui/Minimap.js";
 import { WeaponSlot } from "./game/scripts/gui/WeaponSlot.js";
 import { ItemSelection } from "./game/scripts/gui/ItemSelection.js";
-import { EndScreen } from "./game/scripts/gui/EndScreen.js";
+import { Stats } from "./game/scripts/gui/Stats.js";
+import { HeldItems } from "./game/scripts/gui/HeldItems.js";
+import { GameFlow } from "./game/scripts/GameFlow.js";
+import { createHud } from "./game/scripts/gui/Hud.js";
 import Collider from "./engine/physics/Collider.js";
 import { DEBUG_VIEW } from "./game/scripts/Config.js";
 
@@ -21,16 +24,20 @@ const canvas = document.getElementById("game");
 async function main() {
     const ui = new GameObject("UI", UICanvas);
     ui.tag = "ui";
+    // Hearts, minimap, weapon slot, stats, held items and item prompts go in here (hidden on the screens).
+    createHud(ui);
 
     GameObject.instantiate(Hearts);
     GameObject.instantiate(Minimap);
     GameObject.instantiate(WeaponSlot);
+    GameObject.instantiate(Stats);
+    GameObject.instantiate(HeldItems);
     GameObject.instantiate(ItemSelection);
-    // Last, so it covers the rest of the HUD.
-    GameObject.instantiate(EndScreen);
     GameObject.instantiate(Camera);
     GameObject.instantiate(Player);
     GameObject.instantiate(Dungeon);
+    // Last: its title, ending and death screens cover the HUD.
+    GameObject.instantiate(GameFlow);
 
     // Enemies and items come from each chamber's spawn layer (dungeon/chambers/Chambers.js).
 

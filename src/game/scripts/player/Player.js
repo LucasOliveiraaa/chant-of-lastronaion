@@ -11,10 +11,12 @@ import Prefab from "../../../engine/core/Prefab.js";
 import SpriteRenderer from "../../../engine/rendering/SpriteRenderer.js";
 import Animator from "../../../engine/animation/Animator.js";
 import Vector2 from "../../../engine/math/Vector2.js";
+import Shadow from "../items/Shadow.js";
+import { Slowdown } from "../items/Slowdown.js";
 
 export class PlayerPrefab extends Prefab {
     constructor() {
-        super("Player", SpriteRenderer, Animator, Rigidbody, Collider, PlayerMovement, PlayerState, PlayerWeapon);
+        super("Player", SpriteRenderer, Animator, Rigidbody, Collider, PlayerMovement, PlayerState, PlayerWeapon, Shadow, Slowdown);
 
         this.tag = "player";
 
@@ -35,6 +37,9 @@ export class PlayerPrefab extends Prefab {
         collider.offset = new Vector2(0, 8);
 
         this.getComponent(PlayerWeapon).weapon = Guitar;
+
+        // Under the feet (the collider's circle at the bottom of the sprite).
+        Object.assign(this.getComponent(Shadow), { width: 0.55, height: 7, lift: 2 });
     }
 }
 

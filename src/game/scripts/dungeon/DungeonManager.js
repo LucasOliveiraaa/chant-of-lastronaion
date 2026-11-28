@@ -15,12 +15,15 @@ import {
     ROOM_WIDTH,
     ROOM_HEIGHT,
     ROOM_TRANSITION_DURATION,
+    LOCKED_DOOR_CHANCE,
 } from "../Config.js";
 import PlayerState from "../player/PlayerState.js";
 
 const ENTRY_MARGIN = 6;
 const ROOM_PIXEL_WIDTH = ROOM_WIDTH * TILE_WIDTH;
 const ROOM_PIXEL_HEIGHT = ROOM_HEIGHT * TILE_WIDTH;
+// Never behind a key: the boss and the rooms right behind it.
+const UNLOCKABLE_KINDS = new Set(["boss", "exit", "statue"]);
 
 /** Runs the generated floor, room contents, clear state, and directional room transitions. */
 export default class DungeonManager extends Component {
@@ -41,6 +44,10 @@ export default class DungeonManager extends Component {
     #roomStates = new Map();
     #pending = null;
     #pendingFloor = false;
+    /** A room to jump to (the Void Hole), on the next fixed update. */
+    #pendingTeleport = null;
+    /** Doors that need a key, as edgeKey()s between two room positions. */
+    #keyLocks = new Set();
     /** @type {RoomTransition | null} */
     #transition = null;
     #timeScaleBeforeTransition = 1;
@@ -88,7 +95,16 @@ export default class DungeonManager extends Component {
         if (this.#pendingFloor) {
             this.#pendingFloor = false;
             this.#pending = null;
+            this.#pendingTeleport = null;
             this.#generateFloor(this.floor + 1);
+            return;
+        }
+
+        if (this.#pendingTeleport) {
+            const room = this.#pendingTeleport;
+            this.#pendingTeleport = null;
+            this.#pending = null;
+            this.#enterChamber(room, null);
             return;
         }
 
@@ -129,8 +145,136 @@ export default class DungeonManager extends Component {
         return true;
     }
 
+    // ---- Doors that need a key ------------------------------------------------------
+
+    /** Whether the door on `direction` of the room at `position` needs a key. */
+    isKeyLocked(position, direction) {
+        const dir = DIRECTIONS[direction];
+        if (!dir) return false;
+        return this.#keyLocks.has(edgeKey(position.x, position.y, position.x + dir.dx, position.y + dir.dy));
+    }
+
+    /** Opens a door that needed a key, from both of its rooms. */
+    unlockDoor(position, direction) {
+        const dir = DIRECTIONS[direction];
+        if (!dir) return false;
+        if (!this.#keyLocks.delete(edgeKey(position.x, position.y, position.x + dir.dx, position.y + dir.dy))) return false;
+        const chamber = this.currentChamber;
+        if (chamber && chamber.position.x === position.x && chamber.position.y === position.y) chamber.unlockDoor(direction);
+        return true;
+    }
+
+    // Every door into a treasure room needs a key, and any other with LOCKED_DOOR_CHANCE,
+    // except the ones on the way from the start to the boss and the boss's own doors: the
+    // way down never needs a key.
+    #placeKeyLocks() {
+        this.#keyLocks.clear();
+        const start = this.getRoom(0, 0);
+        const boss = this.result.rooms.find(room => this.#kindOf(room) === "boss");
+        const protectedEdges = new Set();
+        if (start && boss) {
+            const path = this.#path(start, boss);
+            for (let i = 1; i < path.length; i++) {
+                protectedEdges.add(edgeKey(path[i - 1].position.x, path[i - 1].position.y, path[i].position.x, path[i].position.y));
+            }
+        }
+
+        const seen = new Set();
+        for (const room of this.result.rooms) {
+            for (const neighbor of this.#neighbors(room)) {
+                const key = edgeKey(room.position.x, room.position.y, neighbor.position.x, neighbor.position.y);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                if (protectedEdges.has(key)) continue;
+
+                const kinds = [this.#kindOf(room), this.#kindOf(neighbor)];
+                if (kinds.some(kind => UNLOCKABLE_KINDS.has(kind))) continue;
+                if (kinds.includes("treasure") || Math.random() < LOCKED_DOOR_CHANCE) this.#keyLocks.add(key);
+            }
+        }
+    }
+
+    #kindOf(room) {
+        return this.rooms.get(room.room)?.kind ?? "normal";
+    }
+
+    /** The rooms a room's doors lead to. */
+    #neighbors(room) {
+        const blueprint = this.rooms.get(room.room)?.blueprint;
+        const result = [];
+        for (const [direction, dir] of Object.entries(DIRECTIONS)) {
+            if (!blueprint?.doors[direction]) continue;
+            const neighbor = this.getRoom(room.position.x + dir.dx, room.position.y + dir.dy);
+            if (neighbor && neighbor.instance !== room.instance) result.push(neighbor);
+        }
+        return result;
+    }
+
+    /** The rooms reachable from `from`, through doors that don't need a key when `keyFree`. */
+    #reachable(from, keyFree) {
+        const reached = new Set([from.instance]);
+        const queue = [from];
+        while (queue.length) {
+            const room = queue.shift();
+            for (const neighbor of this.#neighbors(room)) {
+                if (reached.has(neighbor.instance)) continue;
+                if (keyFree && this.#keyLocks.has(edgeKey(room.position.x, room.position.y, neighbor.position.x, neighbor.position.y))) continue;
+                reached.add(neighbor.instance);
+                queue.push(neighbor);
+            }
+        }
+        return reached;
+    }
+
+    /** Shortest way between two rooms, both included; empty if there's none. */
+    #path(from, to) {
+        const previous = new Map([[from.instance, null]]);
+        const queue = [from];
+        while (queue.length) {
+            const room = queue.shift();
+            if (room.instance === to.instance) break;
+            for (const neighbor of this.#neighbors(room)) {
+                if (previous.has(neighbor.instance)) continue;
+                previous.set(neighbor.instance, room);
+                queue.push(neighbor);
+            }
+        }
+        if (!previous.has(to.instance)) return [];
+        const path = [];
+        for (let room = to; room; room = previous.get(room.instance)) path.unshift(room);
+        return path;
+    }
+
+    /**
+     * Sends the player to a random standard room (kind "normal") of this floor that can be
+     * reached from the start without keys, other than the current one (the Void Hole).
+     */
+    teleportToRandomRoom() {
+        if (this.gameEnded || !this.result) return false;
+        const start = this.getRoom(0, 0);
+        const reachable = start ? this.#reachable(start, true) : new Set();
+        const candidates = this.result.rooms.filter(room =>
+            this.#kindOf(room) === "normal" &&
+            reachable.has(room.instance) &&
+            room.instance !== this.currentChamber?.instance);
+        if (candidates.length === 0) return false;
+        this.#pendingTeleport = candidates[Math.floor(Math.random() * candidates.length)];
+        return true;
+    }
+
     configFor(floor) {
         return this.library.floorPlan(floor, this.config, this.floorCount).config;
+    }
+
+    /** Starts over from a new first floor (a new journey from the title screen). */
+    newJourney() {
+        this.gameEnded = false;
+        this.#pending = null;
+        this.#pendingFloor = false;
+        this.#pendingTeleport = null;
+        // Projectiles aren't parented to a chamber, so they would outlive it.
+        for (const projectile of GameObject.findGameObjectsWithTag("projectile")) projectile.destroy();
+        this.#generateFloor(1);
     }
 
     /** The end of the game (the statue was touched): everything stops. */
@@ -176,7 +320,8 @@ export default class DungeonManager extends Component {
         for (const room of this.result.rooms) {
             this.#rooms.set(roomKey(room.position.x, room.position.y), room);
         }
-        console.log(`Andar ${floor}/${this.floorCount}: ${this.result.roomCount} salas.`);
+        this.#placeKeyLocks();
+        console.log(`Andar ${floor}/${this.floorCount}: ${this.result.roomCount} salas, ${this.#keyLocks.size} portas trancadas.`);
 
         this.playerState ??= this.player?.getComponent(PlayerState) ?? null;
         this.playerState?.resetExploration();
@@ -292,4 +437,11 @@ export default class DungeonManager extends Component {
 
 function roomKey(x, y) {
     return `${x},${y}`;
+}
+
+/** The same for both directions of a door. */
+function edgeKey(ax, ay, bx, by) {
+    const a = roomKey(ax, ay);
+    const b = roomKey(bx, by);
+    return a < b ? `${a}|${b}` : `${b}|${a}`;
 }

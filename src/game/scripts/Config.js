@@ -42,3 +42,66 @@ export const DUNGEON_CONFIG = {
         treasure: { max: 1 },
     },
 };
+
+// ---- Loot -------------------------------------------------------------------------------
+// Every drop (room clear, enemy kill, chest, item) rolls one luck value, like The Binding of
+// Isaac's room reward:
+//
+//   roll = random * luck * 0.1 + pickupPercent      (random, pickupPercent: 0 to 1)
+//
+// with luck clamped to 0..10. Lucky Foot and Lucky Toe raise the low end (items/Luck.js).
+// Each table below is a list of [from, reward], read top to bottom: the last `from` the roll
+// reaches wins. Rewards: "nothing", "item" (from the item pool, by rarity), "halfHeart",
+// "heart", "doubleHeart", "key", "chest", "lockedChest".
+
+// Clearing a room that had enemies (chambers with `clearReward`, on unless they set onClear).
+export const ROOM_CLEAR_REWARDS = [
+    [0, "nothing"],
+    [0.22, "item"],
+    [0.30, "halfHeart"],
+    [0.45, "heart"],
+    [0.60, "key"],
+    [0.80, "halfHeart"],
+    [0.93, "doubleHeart"],
+    [0.95, "chest"],
+    [1.10, "lockedChest"],
+];
+
+// Killing an enemy (bosses always drop an item; summoned minions drop nothing).
+export const ENEMY_DROPS = [
+    [0, "nothing"],
+    [0.78, "halfHeart"],
+    [0.88, "key"],
+    [0.94, "heart"],
+    [0.985, "item"],
+];
+
+// One roll per thing inside a chest. A chest holds 1 to 3 (+1 per Lucky Toe).
+export const CHEST_DROPS = [
+    [0, "halfHeart"],
+    [0.35, "heart"],
+    [0.60, "key"],
+    [0.85, "doubleHeart"],
+    [0.92, "item"],
+];
+export const LOCKED_CHEST_DROPS = [
+    [0, "heart"],
+    [0.25, "key"],
+    [0.45, "item"],
+];
+export const CHEST_MIN_DROPS = 1;
+export const CHEST_MAX_DROPS = 3;
+
+// The roll an item's rarity needs: an item roll picks the rarest tier it reaches, then an
+// item of that tier. With no luck: 50% common, 30% uncommon, 15% rare, 5% demonic.
+export const ITEM_RARITY_LUCK = {
+    common: 0,
+    uncommon: 0.5,
+    rare: 0.8,
+    demonic: 0.95,
+};
+
+// Doors that need a key. Never on the way from the start to the boss, nor on the boss's own
+// doors. Every door into a treasure room is locked; any other door off that way is locked
+// with this chance.
+export const LOCKED_DOOR_CHANCE = 0.15;

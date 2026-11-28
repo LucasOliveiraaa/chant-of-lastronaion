@@ -19,6 +19,9 @@ const DOOR_SPRITES = {
             ["NormalDoorRightPlate", new Vector2(71, 55)],
         ],
         size: new Vector2(51, 35),
+        // A door that needs a key: the right plate, with a padlock hanging over the left
+        // plate, is the tile right below the normal one.
+        lockedRight: { name: "NormalDoorLockedRightPlate", position: new Vector2(71, 102) },
     },
     boss: {
         path: "assets/sprites/bossroomdoor.png",
@@ -73,8 +76,9 @@ async function loadDoorSprites(model) {
         for (const [name, position] of config.frames) {
             result[name] = sprites.defineSprite(sheet, position, config.size, name);
         }
-        const { footer } = config;
+        const { footer, lockedRight } = config;
         return {
+            lockedRight: lockedRight ? sprites.defineSprite(sheet, lockedRight.position, config.size, lockedRight.name) : null,
             frame: result[config.frames[0][0]],
             background: result[config.frames[1][0]],
             left: result[config.frames[2][0]],
@@ -109,12 +113,13 @@ export class DoorSliders extends Component {
         this.right = new GameObject("RightDoorPlate", DoorPlateRenderer);
 
         const { scale } = this.gameObject.transform;
-        for (const plate of [this.left, this.right]) {
+        // The right plate over the left: a locked door's padlock hangs over the left plate.
+        for (const [plate, order] of [[this.left, 2], [this.right, 3]]) {
             plate.transform.setParent(this.gameObject.transform, false);
             plate.transform.scale.set(scale.x, scale.y);
             const renderer = plate.getComponent(SpriteRenderer);
             renderer.sortingLayer = SortingLayer.BACKGROUND;
-            renderer.sortingOrder = 2;
+            renderer.sortingOrder = order;
         }
 
         this._restPlates();
@@ -178,6 +183,8 @@ export class DoorManager extends Component {
     static requiredComponents = [DoorSliders];
 
     model = "normal";
+    /** Needs a key: shown with the padlocked right plate (normal doors only). */
+    keyLocked = false;
     sliders = null;
     _sprites = null;
     _targetState = DoorSliders.CLOSED;
@@ -185,8 +192,8 @@ export class DoorManager extends Component {
     async start() {
         this.sliders = this.gameObject.getComponent(DoorSliders);
         this.doorBackground = this.#makeLayer("DoorBackground", 1);
-        this.frame = this.#makeLayer("DoorFrame", 3);
-        this.footer = this.#makeLayer("DoorFooter", 4);
+        this.frame = this.#makeLayer("DoorFrame", 4);
+        this.footer = this.#makeLayer("DoorFooter", 5);
         this.footer.getComponent(SpriteRenderer).enabled = false;
         this.#placeFooter();
 
@@ -195,8 +202,19 @@ export class DoorManager extends Component {
         this.doorBackground.getComponent(SpriteRenderer).setSprite(this._sprites.background);
         this.frame.getComponent(SpriteRenderer).setSprite(this._sprites.frame);
         this.footer.getComponent(SpriteRenderer).setSprite(this._sprites.footer);
-        this.sliders.setSprites(this._sprites.left, this._sprites.right);
+        this.#showPlates();
         this.setTargetState(this._targetState);
+    }
+
+    setKeyLocked(keyLocked) {
+        this.keyLocked = !!keyLocked;
+        this.#showPlates();
+    }
+
+    #showPlates() {
+        if (!this._sprites) return;
+        const right = this.keyLocked && this._sprites.lockedRight ? this._sprites.lockedRight : this._sprites.right;
+        this.sliders.setSprites(this._sprites.left, right);
     }
 
     // In the door's own space (rotation 0 is a door in the top wall, the floor below it), so
