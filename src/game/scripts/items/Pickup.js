@@ -11,6 +11,8 @@ import PlayerState from "../player/PlayerState.js";
 // copy, so a closure would point at the prefab.
 export default class Pickup extends Component {
     contact = true;
+    /** Its icon on the map (gui/MapIcons.js): "heart", or null for the "?" of anything left. */
+    mapIcon = null;
     /** (pickup, playerState) => boolean; null always allows it. */
     canCollectWith = null;
     /** (pickup, playerState, player) => void */

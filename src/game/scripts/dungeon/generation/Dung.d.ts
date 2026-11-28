@@ -53,6 +53,8 @@ export type WeightContext = {
     loops: number;
     /** Weight computed so far. */
     weight: number;
+    /** How many of each room are placed so far (read only). */
+    placed: ReadonlyMap<RoomId, number>;
 };
 
 export type DungeonConfig = {

@@ -9,6 +9,9 @@ import SolidRenderer from "../../../engine/rendering/SolidRenderer.js";
 import EnemyState from "../enemy/EnemyState.js";
 import PlayerState from "../player/PlayerState.js";
 import ItemBody from "../items/ItemBody.js";
+import SpriteRenderer from "../../../engine/rendering/SpriteRenderer.js";
+import { SheetSprite } from "../items/SheetSprite.js";
+import { PROJECTILE_HEIGHT } from "../Config.js";
 
 const EPSILON = 1e-6;
 
@@ -133,25 +136,76 @@ export default class Projectile extends Component {
 
         if (ally) return;
 
-        if (target) {
-            // Already hit by this volley: pass through, so the rest of the volley keeps its shape.
-            if (this.hitTargets?.has(target)) return;
+        // A volley hurts each target once, but every projectile that reaches a target is
+        // spent, even when that target was already hurt: a volley can't sweep a whole room.
+        if (target && !this.hitTargets?.has(target)) {
             this.hitTargets?.add(target);
-            target.takeDamage(this.damage);
+            if (target === player) target.takeDamage(this.damage, this.gameObject.transform.worldCenter);
+            else target.takeDamage(this.damage, this.direction);
         }
 
         this.gameObject.destroy();
     }
 }
 
+// Draws a projectile's sprite on a child object, which can turn (wobble, spin) without
+// turning the projectile: its collider's offset would turn with it, off the ground line.
+export class ProjectileSprite extends Component {
+    /** { path, position, size } in a sheet. */
+    sprite = null;
+    /** On-screen size, pixels. */
+    size = new Vector2(12, 12);
+    /** Degrees per second it spins (0: none). */
+    spin = 0;
+    /** Degrees it rocks side to side (0: none). */
+    wobble = 0;
+
+    #child = null;
+    #time = Math.random() * 10;
+
+    start() {
+        this.#child = new GameObject("Projectile Sprite", SpriteRenderer, SheetSprite);
+        const transform = this.#child.transform;
+        transform.setParent(this.gameObject.transform, false);
+        transform.scale.set(this.size.x, this.size.y);
+        const { scale } = this.gameObject.transform;
+        transform.position.set((scale.x - this.size.x) / 2, (scale.y - this.size.y) / 2);
+        this.#child.getComponent(SpriteRenderer).imageSmoothing = false;
+        Object.assign(this.#child.getComponent(SheetSprite), this.sprite);
+    }
+
+    update() {
+        if (!this.#child || this.#child.isDestroyed) return;
+        this.#time += Time.deltaTime;
+        this.#child.transform.rotation = this.spin
+            ? (this.#time * this.spin) % 360
+            : Math.sin(this.#time * 12) * this.wobble;
+    }
+}
+
+/**
+ * A projectile: a trigger circle of `radius` on the ground (PROJECTILE_HEIGHT below its middle,
+ * unless `colliderOffset` says otherwise), drawn as a `sprite` ({ path, position, size } in a
+ * sheet; `spriteSize` pixels on screen, turning with `spin` or `wobble`) or a square of `color`.
+ */
 export class ProjectilePrefab extends Prefab {
-    constructor(name = "Projectile", { color = "#FFFF00", radius = 5, side = null, colliderOffset = Vector2.zero() } = {}) {
-        super(name, SolidRenderer, Rigidbody, Collider, Projectile);
+    constructor(name = "Projectile", {
+        color = "#FFFF00",
+        radius = 5,
+        side = null,
+        colliderOffset = new Vector2(0, PROJECTILE_HEIGHT),
+        sprite = null,
+        spriteSize = new Vector2(radius * 2, radius * 2),
+        spin = 0,
+        wobble = 0,
+    } = {}) {
+        super(name, ...(sprite ? [ProjectileSprite] : [SolidRenderer]), Rigidbody, Collider, Projectile);
 
         this.tag = "projectile";
         this.transform.scale.set(radius * 2, radius * 2);
 
-        this.getComponent(SolidRenderer).color = color;
+        if (sprite) Object.assign(this.getComponent(ProjectileSprite), { sprite, size: spriteSize, spin, wobble });
+        else this.getComponent(SolidRenderer).color = color;
 
         const rb = this.getComponent(Rigidbody);
         rb.gravityScale = 0;
@@ -169,13 +223,19 @@ export class ProjectilePrefab extends Prefab {
     }
 }
 
+// A note of assets/sprites/notes.png: 0 the player's (gold), 1 the phantom's (violet).
+export function noteSprite(index) {
+    return { path: "assets/sprites/notes.png", position: new Vector2(16 * index, 0), size: new Vector2(16, 16) };
+}
+
 export const EnemyProjectile = new ProjectilePrefab("EnemyProjectile", {
     side: Projectile.ENEMY,
-    colliderOffset: new Vector2(0, 10),
 });
+// The player's music: a gold note.
 export const PlayerProjectile = new ProjectilePrefab("PlayerProjectile", {
-    color: "#7FDBFF",
     radius: 6,
     side: Projectile.PLAYER,
-    colliderOffset: new Vector2(0, 10),
+    sprite: noteSprite(0),
+    spriteSize: new Vector2(18, 18),
+    wobble: 14,
 });

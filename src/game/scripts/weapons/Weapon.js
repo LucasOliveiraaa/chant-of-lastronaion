@@ -17,11 +17,13 @@ export const DEFAULT_MAX_PROJECTILES = 48;
  * coverageSpacing: largest gap between projectiles at the AoE's edge (default: their diameter).
  * cooldown: seconds between volleys.
  * icon: sprite id or name shown in the HUD (null for none).
+ * description: shown under its name when taken.
  */
 export default class Weapon {
     constructor({
         name,
         displayName = name,
+        description = "",
         damage,
         range,
         shape,
@@ -54,6 +56,7 @@ export default class Weapon {
 
         this.name = name;
         this.displayName = displayName;
+        this.description = description;
         this.damage = damage;
         this.range = range;
         this.shape = Weapon.#validateShape(shape, fail);

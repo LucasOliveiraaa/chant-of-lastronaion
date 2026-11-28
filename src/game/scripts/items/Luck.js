@@ -7,8 +7,11 @@
 //   - Lucky Foot: pickupPercent * 0.9 + 0.1.
 //   - Lucky Toe: the roll * 0.9 + 0.1; with Lucky Foot too and luck above 0, * 0.98 + 0.02.
 
-/** @param {import("../player/PlayerState.js").default | null} playerState */
-export function luckRoll(playerState) {
+/**
+ * @param {import("../player/PlayerState.js").default | null} playerState
+ * @param {number} [bonus] Added to the roll (a harder or locked room).
+ */
+export function luckRoll(playerState, bonus = 0) {
     const luck = Math.min(10, Math.max(0, playerState?.luck ?? 0));
     const luckyFoot = (playerState?.luckyFoot ?? 0) > 0;
     const luckyToe = (playerState?.luckyToe ?? 0) > 0;
@@ -18,7 +21,7 @@ export function luckRoll(playerState) {
 
     let roll = Math.random() * luck * 0.1 + pickupPercent;
     if (luckyToe) roll = luckyFoot && luck > 0 ? roll * 0.98 + 0.02 : roll * 0.9 + 0.1;
-    return roll;
+    return roll + bonus;
 }
 
 /**

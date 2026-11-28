@@ -9,6 +9,8 @@ import {
     LOCKED_CHEST_DROPS,
     CHEST_MIN_DROPS,
     CHEST_MAX_DROPS,
+    LOCKED_ROOM_REWARDS,
+    LOCKED_ROOM_LUCK,
 } from "../Config.js";
 import { HalfHeart, Heart, DoubleHeart, Key, CommonChest, LockedChest } from "./Pickups.js";
 import { rollItem } from "./ItemPool.js";
@@ -31,14 +33,17 @@ function rewardPrefabs() {
  * The prefab a reward name stands for ("nothing" and unknown names: null; "item": a rolled item).
  * @returns {import("../../../engine/core/Prefab.js").default | null}
  */
-export function rewardPrefab(reward, state = playerState()) {
-    if (reward === "item") return rollItem(state)?.prefab ?? null;
+export function rewardPrefab(reward, state = playerState(), bonus = 0) {
+    if (reward === "item") return rollItem(state, { bonus })?.prefab ?? null;
     return rewardPrefabs()[reward] ?? null;
 }
 
-/** Rolls a table and drops the reward at `center`. Returns the dropped object, or null. */
-export function dropFromTable(table, center, { state = playerState(), ...options } = {}) {
-    const prefab = rewardPrefab(pick(luckRoll(state), table), state);
+/**
+ * Rolls a table and drops the reward at `center`. `bonus` is added to the roll (and to an
+ * item's rarity roll). Returns the dropped object, or null.
+ */
+export function dropFromTable(table, center, { state = playerState(), bonus = 0, ...options } = {}) {
+    const prefab = rewardPrefab(pick(luckRoll(state, bonus), table), state, bonus);
     return prefab ? dropPrefab(prefab, center, options) : null;
 }
 
@@ -54,9 +59,14 @@ export function openChest(center, locked, state = playerState()) {
     }
 }
 
-/** The reward for clearing a room, dropped on `center` (it doesn't pop away). */
-export function dropRoomReward(center, chamber) {
-    return dropFromTable(ROOM_CLEAR_REWARDS, center, { chamber, pop: false });
+/** The reward for clearing a room, dropped on `center` (it doesn't pop away); `bonus` from its enemies. */
+export function dropRoomReward(center, chamber, bonus = 0) {
+    return dropFromTable(ROOM_CLEAR_REWARDS, center, { chamber, bonus, pop: false });
+}
+
+/** A locked room's reward: always a chest or an item. */
+export function dropLockedRoomReward(center, chamber, bonus = 0) {
+    return dropFromTable(LOCKED_ROOM_REWARDS, center, { chamber, bonus: bonus + LOCKED_ROOM_LUCK, pop: false });
 }
 
 // Killed enemies: a luck roll on ENEMY_DROPS; a boss always drops an item.

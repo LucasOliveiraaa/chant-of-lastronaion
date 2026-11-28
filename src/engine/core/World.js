@@ -87,6 +87,9 @@ export default class World {
 
     resize() {
         if (!this.canvas) return;
+        // <canvas width=".." height=".." data-resolution="fixed">: keeps its own resolution, and
+        // the page scales it with CSS (mouse positions follow the scale).
+        if (this.canvas.dataset?.resolution === "fixed") return;
 
         this.canvas.width = window.innerWidth;
         this.canvas.height = window.innerHeight;

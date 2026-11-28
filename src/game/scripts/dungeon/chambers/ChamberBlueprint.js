@@ -26,6 +26,7 @@ import {
  * @property {string} name
  * @property {SpawnEntry[]} [spawns]
  * @property {{ action: string, [key: string]: unknown }[]} [onClear]
+ * @property {boolean} [dev] Only for the developer dungeon (Config.js DEV_DUNGEON), never in the temple.
  * @property {boolean} [clearReward] Drops a luck-rolled reward (Config.js ROOM_CLEAR_REWARDS) when
  *     its enemies are defeated. Default: on, unless the chamber sets its own onClear.
  * @property {number | number[]} [floors]
@@ -97,6 +98,7 @@ export default class ChamberBlueprint {
     /** @type {CompiledClearAction[]} */ clearActions;
     /** @type {number[] | null} */ floors;
     /** @type {boolean} */ clearReward;
+    /** @type {boolean} */ dev;
 
     /**
      * @param {number} id
@@ -107,6 +109,7 @@ export default class ChamberBlueprint {
         this.id = id;
         this.template = template.name;
         this.kind = template.kind ?? "normal";
+        this.dev = template.dev === true;
         this.weight = template.weight ?? 1;
         this.floors = parseFloors(template);
         this.wallStyle = template.wallStyle ?? WALL_STYLES.BRICKS;

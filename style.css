@@ -4,8 +4,203 @@
     box-sizing: border-box;
 }
 
-canvas {
-    display: block;
+:root {
+    --ink: #e8dcc0;
+    --muted: #a39a85;
+    --gold: #e6c35c;
+    --blood: #e0705f;
+    --night: #0d0b0a;
+    --stone: #1a1614;
+    --edge: #3a322b;
+    --pixel: "Press Start 2P", monospace;
+}
+
+body {
+    background:
+        radial-gradient(ellipse at top, #2a1f1a 0%, transparent 60%),
+        var(--night);
+    color: var(--ink);
+    font: 18px/1.7 Georgia, "Times New Roman", serif;
+    min-height: 100vh;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* ---- Header ---------------------------------------------------------------------------- */
+
+.hero {
+    text-align: center;
+    padding: 72px 24px 40px;
+}
+
+.eyebrow {
+    font: 10px/1.6 var(--pixel);
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+}
+
+h1 {
+    font: clamp(20px, 4.5vw, 40px)/1.4 var(--pixel);
+    color: var(--gold);
+    margin: 20px 0 16px;
+    text-shadow: 0 4px 0 #5a2e12;
+}
+
+.tagline {
+    font: 12px/1.6 var(--pixel);
+    color: var(--blood);
+}
+
+main {
+    max-width: 880px;
     margin: 0 auto;
-    background-color: #000;
+    padding: 0 24px;
+}
+
+/* ---- Introduction ---------------------------------------------------------------------- */
+
+.intro {
+    max-width: 640px;
+    margin: 0 auto 48px;
+}
+
+.intro p + p {
+    margin-top: 1em;
+}
+
+/* ---- The game -------------------------------------------------------------------------- */
+
+.game {
+    margin-bottom: 56px;
+}
+
+/* A window on the page, as wide as the page allows but never taller than the screen; the
+   canvas keeps 960 x 540 inside and is scaled to fit. */
+.game {
+    width: min(100vw - 48px, 1280px);
+    margin-left: 50%;
+    transform: translateX(-50%);
+}
+
+.frame {
+    position: relative;
+    width: min(100%, (100vh - 96px) * 16 / 9);
+    margin: 0 auto;
+    border: 4px solid var(--edge);
+    box-shadow: 0 0 0 4px #000, 0 20px 60px rgba(0, 0, 0, 0.7);
+    background: #000;
+    outline: none;
+}
+
+.frame:focus-visible {
+    border-color: var(--gold);
+}
+
+.frame canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    image-rendering: pixelated;
+}
+
+.hint {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    font: 8px/1 var(--pixel);
+    color: var(--ink);
+    background: rgba(0, 0, 0, 0.7);
+    padding: 8px 10px;
+    pointer-events: none;
+}
+
+/* Full screen: the frame fills the screen, the canvas as big as fits, still 16:9. */
+.frame:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    border: 0;
+    box-shadow: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.frame:fullscreen canvas {
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: auto;
+}
+
+.toolbar {
+    display: flex;
+    justify-content: center;
+    margin-top: 16px;
+}
+
+button {
+    font: 10px/1 var(--pixel);
+    color: #1d1a14;
+    background: var(--ink);
+    border: 3px solid #0a0907;
+    box-shadow: inset 0 -3px 0 #9c8f72;
+    padding: 12px 18px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #fff7e3;
+}
+
+button:active {
+    box-shadow: inset 0 3px 0 #9c8f72;
+}
+
+/* ---- Controls -------------------------------------------------------------------------- */
+
+.controls {
+    max-width: 640px;
+    margin: 0 auto 64px;
+}
+
+h2 {
+    font: 12px/1.6 var(--pixel);
+    color: var(--gold);
+    margin-bottom: 16px;
+}
+
+.controls dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 8px 24px;
+}
+
+.controls dl div {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+}
+
+.controls dt {
+    font: 9px/1.6 var(--pixel);
+    color: var(--ink);
+    background: var(--stone);
+    border: 2px solid var(--edge);
+    padding: 4px 8px;
+    white-space: nowrap;
+}
+
+.controls dd {
+    color: var(--muted);
+}
+
+footer {
+    text-align: center;
+    padding: 24px;
+    font: 8px/1.6 var(--pixel);
+    color: #5a5148;
+    border-top: 1px solid #221c18;
 }

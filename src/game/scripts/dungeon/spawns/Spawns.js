@@ -80,16 +80,23 @@ function categoryOf(prefab) {
 export { SheetSprite } from "../../items/SheetSprite.js";
 export { HalfHeart, Heart, DoubleHeart, Key, CommonChest as Chest, LockedChest } from "../../items/Pickups.js";
 export { ItemPrefabs, RandomItem } from "../../items/ItemPool.js";
+// Weapons, taken with F (never dropped as loot).
+export { GuitarPickup, DrumPickup, FlutePickup } from "../../weapons/WeaponPickups.js";
 
-// Leads up to the next floor. An exit chamber (kind "exit") needs one.
+// Leads up to the next floor: a ladder into an opening in the ceiling (assets/sprites/
+// ladder.png, 32 x 48 px), one tile wide. An exit chamber (kind "exit") needs one.
+const LADDER_SPRITE = { path: "assets/sprites/ladder.png", position: new Vector2(0, 0), size: new Vector2(32, 48) };
+
 class StairsPrefab extends Prefab {
     constructor() {
-        super("Stairs", SolidRenderer, Interactable);
-        this.transform.scale.set(TILE_WIDTH, TILE_WIDTH);
-        this.getComponent(SolidRenderer).color = "#8FB3D9";
+        super("Stairs", SpriteRenderer, SheetSprite, Interactable);
+        const { size } = LADDER_SPRITE;
+        this.transform.scale.set(TILE_WIDTH, Math.round(TILE_WIDTH * size.y / size.x));
+        this.getComponent(SpriteRenderer).imageSmoothing = false;
+        Object.assign(this.getComponent(SheetSprite), LADDER_SPRITE);
 
         const interactable = this.getComponent(Interactable);
-        interactable.displayName = "Escada";
+        interactable.displayName = "Subir";
         interactable.onInteract = () => DungeonManager.instance?.requestNextFloor();
     }
 }
@@ -156,3 +163,26 @@ class HalfWallPrefab extends Prefab {
 }
 
 export const HalfWall = new HalfWallPrefab();
+
+// ---- Developer --------------------------------------------------------------------------
+
+class WhiteSquareRenderer extends Renderer {
+    render(graphics) {
+        const { scale } = this.gameObject.transform;
+        graphics.fillRect(0, 0, scale.x, scale.y, "#f4f1ea");
+        graphics.strokeRect(0, 0, scale.x, scale.y, "#c9c3b4", 2);
+    }
+}
+
+// A white square on the floor, 12 x 6 tiles, to lay things out on (the developer workshop).
+// Only drawn: it collides with nothing and enemies walk over it.
+class WhiteSquarePrefab extends Prefab {
+    constructor() {
+        super("White Square", WhiteSquareRenderer);
+        this.transform.scale.set(12 * TILE_WIDTH, 6 * TILE_WIDTH);
+        // Above the room's floor, under the shadows.
+        this.getComponent(WhiteSquareRenderer).sortingLayer = -2;
+    }
+}
+
+export const WhiteSquare = new WhiteSquarePrefab();

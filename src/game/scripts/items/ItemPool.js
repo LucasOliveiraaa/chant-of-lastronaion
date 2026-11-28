@@ -6,7 +6,7 @@ import Rigidbody from "../../../engine/physics/Rigidbody.js";
 import SpriteRenderer from "../../../engine/rendering/SpriteRenderer.js";
 import DungeonManager from "../dungeon/DungeonManager.js";
 import PlayerState from "../player/PlayerState.js";
-import { ITEM_RARITY_LUCK } from "../Config.js";
+import { ITEM_RARITY_LUCK, ITEM_SCALES, MAX_HEART_CONTAINERS } from "../Config.js";
 import Interactable from "./Interactable.js";
 import ItemBody from "./ItemBody.js";
 import Pickup from "./Pickup.js";
@@ -14,6 +14,8 @@ import { SheetSprite, itemSpriteRect } from "./SheetSprite.js";
 import { dropPrefab } from "./Drops.js";
 import { luckRoll } from "./Luck.js";
 import { slowEnemies } from "./Slowdown.js";
+import { announce } from "../gui/Notices.js";
+import { RunStats } from "../RunStats.js";
 
 // Every item (items/sprites.txt). An item is taken by walking into it, except demonic items:
 // those are taken with F in their range, and the player pushes them around until then.
@@ -42,6 +44,7 @@ export const RARITY = Object.freeze({
  * @typedef {object} Item
  * @property {string} id
  * @property {string} name Shown to the player.
+ * @property {string} description What it does, shown under the name when taken.
  * @property {number} index Cell in the item sheet.
  * @property {string} rarity
  * @property {boolean} held
@@ -56,52 +59,70 @@ const ALL_STATS = n => ({ speed: n, attack: n, range: n, luck: n });
 
 /** @type {Omit<Item, "prefab" | "held" | "demonic">[] & object[]} */
 const DEFINITIONS = [
-    { id: "luckyFoot", name: "Pé da Sorte", index: 44, rarity: RARITY.COMMON, held: true,
+    { id: "luckyFoot", name: "Pé da Sorte", description: "Sorte +1",
+        index: 44, rarity: RARITY.COMMON, held: true,
         stats: { luck: 1 }, flags: ["luckyFoot"] },
-    { id: "luckyToe", name: "Dedo da Sorte", index: 462, rarity: RARITY.UNCOMMON, held: true,
+    { id: "luckyToe", name: "Dedo da Sorte", description: "Sorte +1, baús dão mais",
+        index: 462, rarity: RARITY.UNCOMMON, held: true,
         // The flag also adds one thing to every chest.
         stats: { luck: 1 }, flags: ["luckyToe"] },
-    { id: "moreHeart", name: "Mais Coração", index: 271, rarity: RARITY.RARE, held: true,
+    { id: "moreHeart", name: "Mais Coração", description: "+1 coração",
+        index: 271, rarity: RARITY.RARE, held: true,
         onPickup: ({ playerState }) => {
-            playerState.maxHealth += 1;
+            // Up to MAX_HEART_CONTAINERS; past it, it only heals.
+            playerState.maxHealth = Math.min(MAX_HEART_CONTAINERS, playerState.maxHealth + 1);
             playerState.heal(1);
         } },
-    { id: "compass", name: "Bússola", index: 20, rarity: RARITY.UNCOMMON, held: true,
+    { id: "compass", name: "Bússola", description: "Revela o mapa de cada andar",
+        index: 20, rarity: RARITY.UNCOMMON, held: true,
         // The minimap shows every room, on this floor and the next.
         flags: ["compass"] },
-    { id: "coffee", name: "Café", index: 65, rarity: RARITY.COMMON, held: true,
+    { id: "coffee", name: "Café", description: "Velocidade +0.3",
+        index: 65, rarity: RARITY.COMMON, held: true,
         stats: { speed: 0.3 } },
-    { id: "hourglass", name: "Ampulheta", index: 62, rarity: RARITY.UNCOMMON, held: false,
+    { id: "hourglass", name: "Ampulheta", description: "Os inimigos desaceleram",
+        index: 62, rarity: RARITY.UNCOMMON, held: false,
         onPickup: () => slowEnemies(10) },
-    { id: "magnet", name: "Ímã", index: 51, rarity: RARITY.COMMON, held: true,
+    { id: "magnet", name: "Ímã", description: "Atrai os coletáveis",
+        index: 51, rarity: RARITY.COMMON, held: true,
         // Pickups the player can take slide toward them (items/ItemBody.js).
         flags: ["magnet"] },
-    { id: "dogfood", name: "Ração", index: 23, rarity: RARITY.RARE, held: true,
+    { id: "dogfood", name: "Ração", description: "Ataque +1.5",
+        index: 23, rarity: RARITY.RARE, held: true,
         stats: { attack: 1.5 } },
-    { id: "demonicDice", name: "Dado Demoníaco", index: 162, rarity: RARITY.DEMONIC, held: false,
+    { id: "demonicDice", name: "Dado Demoníaco", description: "Seus itens mudam",
+        index: 162, rarity: RARITY.DEMONIC, held: false,
         onPickup: context => rerollHeldItems(context) },
-    { id: "chalice", name: "Cálice", index: 180, rarity: RARITY.RARE, held: true,
+    { id: "chalice", name: "Cálice", description: "Todos os atributos +1",
+        index: 180, rarity: RARITY.RARE, held: true,
         stats: ALL_STATS(1) },
-    { id: "luckyBlock", name: "Bloco da Sorte", index: 409, rarity: RARITY.UNCOMMON, held: false,
+    { id: "luckyBlock", name: "Bloco da Sorte", description: "Um item surpresa",
+        index: 409, rarity: RARITY.UNCOMMON, held: false,
         onPickup: ({ playerState, position }) => {
             const item = rollItem(playerState, { exclude: ["luckyBlock"] });
             if (item) dropPrefab(item.prefab, position);
         } },
-    { id: "diceOfOnes", name: "Dado de Uns", index: 471, rarity: RARITY.COMMON, held: true },
-    { id: "razorBlade", name: "Lâmina", index: 182, rarity: RARITY.UNCOMMON, held: true,
+    { id: "diceOfOnes", name: "Dado de Uns", description: "Não faz nada",
+        index: 471, rarity: RARITY.COMMON, held: true },
+    { id: "razorBlade", name: "Lâmina", description: "Ataque +0.5, ao preço de sangue",
+        index: 182, rarity: RARITY.UNCOMMON, held: true,
         stats: { attack: 0.5 },
         onPickup: ({ playerState }) => playerState.loseHealth(0.5) },
-    { id: "devilDeal", name: "Pacto com o Diabo", index: 226, rarity: RARITY.DEMONIC, held: true,
+    { id: "devilDeal", name: "Pacto com o Diabo", description: "Tudo +2, resta um só coração",
+        index: 226, rarity: RARITY.DEMONIC, held: true,
         stats: ALL_STATS(2),
         onPickup: ({ playerState }) => {
             playerState.maxHealth = 1;
             playerState.health = Math.min(playerState.health, 1);
         } },
-    { id: "target", name: "Alvo", index: 368, rarity: RARITY.UNCOMMON, held: true,
+    { id: "target", name: "Alvo", description: "Alcance +1.5, velocidade -0.3",
+        index: 368, rarity: RARITY.UNCOMMON, held: true,
         stats: { range: 1.5, speed: -0.3 } },
-    { id: "saculHeart", name: "Coração de Sacul", index: 114, rarity: RARITY.DEMONIC, held: true,
+    { id: "saculHeart", name: "Coração de Sacul", description: "Ataque +1, dano recebido +1",
+        index: 114, rarity: RARITY.DEMONIC, held: true,
         stats: { attack: 1, damageTaken: 1 } },
-    { id: "voidHole", name: "Buraco do Vazio", index: 507, rarity: RARITY.DEMONIC, held: false,
+    { id: "voidHole", name: "Buraco do Vazio", description: "Leva a uma sala qualquer",
+        index: 507, rarity: RARITY.DEMONIC, held: false,
         // To a random standard room the player can reach without keys.
         onPickup: () => DungeonManager.instance?.teleportToRandomRoom() },
 ];
@@ -114,10 +135,13 @@ class ItemPrefab extends Prefab {
         this.tag = "item";
 
         const { path, position, size } = itemSpriteRect(item.index);
-        this.transform.scale.set(size.x, size.y);
+        // Config.js ITEM_SCALES: 1 is the sheet's 32 px cell.
+        const scale = Number.isFinite(ITEM_SCALES[item.id]) && ITEM_SCALES[item.id] > 0 ? ITEM_SCALES[item.id] : 1;
+        this.transform.scale.set(Math.round(size.x * scale), Math.round(size.y * scale));
         this.getComponent(SpriteRenderer).imageSmoothing = false;
         Object.assign(this.getComponent(SheetSprite), { path, position, size });
-        ItemBody.setup(this, { mass: 0.6, radius: 11 });
+        // The art fills about two thirds of its cell.
+        ItemBody.setup(this, { mass: 0.6, radius: Math.round(size.x * scale * 0.35) });
 
         const pickup = this.getComponent(Pickup);
         pickup.item = item;
@@ -155,8 +179,12 @@ export function findItem(id) {
     return ITEMS.find(item => item.id === id) ?? null;
 }
 
+const DEMONIC_COLOR = "#e0705f";
+
 /** Takes an item: held ones go to the inventory, then its pickup effect runs. */
 export function obtainItem(item, context) {
+    announce(item.name, item.description, item.demonic ? DEMONIC_COLOR : undefined);
+    RunStats.items++;
     if (item.held) context.playerState.addItem(item);
     item.onPickup?.(context);
 }
@@ -174,11 +202,12 @@ export function resetItemPool() {
  * random item of that tier, preferring items not rolled yet this journey and not held. When
  * the tier has none, the next commoner one is tried, then any tier.
  * @param {import("../player/PlayerState.js").default | null} playerState
- * @param {{ exclude?: string[], heldOnly?: boolean }} [options] exclude: item ids never picked.
+ * @param {{ exclude?: string[], heldOnly?: boolean, bonus?: number }} [options] exclude: item ids
+ *     never picked; bonus: added to the rarity roll.
  * @returns {Item | null}
  */
-export function rollItem(playerState, { exclude = [], heldOnly = false } = {}) {
-    const roll = luckRoll(playerState);
+export function rollItem(playerState, { exclude = [], heldOnly = false, bonus = 0 } = {}) {
+    const roll = luckRoll(playerState, bonus);
     // Rarest first.
     const tiers = Object.entries(ITEM_RARITY_LUCK).sort((a, b) => b[1] - a[1]).map(([rarity]) => rarity);
     const reached = Math.max(0, tiers.findIndex(rarity => roll >= ITEM_RARITY_LUCK[rarity]));
@@ -211,7 +240,7 @@ function rerollHeldItems(context) {
 
 // A chamber spawn that becomes an item from the pool the first time its room is entered
 // (a luck roll, like any drop). The item then belongs to the room, so it stays the same.
-class RandomItemRoll extends Component {
+export class RandomItemRoll extends Component {
     start() {
         const center = this.gameObject.transform.worldCenter;
         const playerState = GameObject.findWithTag("player")?.getComponent(PlayerState) ?? null;

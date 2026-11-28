@@ -1,6 +1,7 @@
 import Component from "../../../engine/core/Component.js";
 import PlayerState from "../player/PlayerState.js";
 import EnemyState from "../enemy/EnemyState.js";
+import EnemySprite from "../enemy/EnemySprite.js";
 
 // Melee: hurts the player while touching it. The player's invulnerability after a hit
 // (PlayerState.damageCooldown) paces repeated hits.
@@ -20,6 +21,8 @@ export default class ContactDamage extends Component {
     #touch(other) {
         if (!this.active || !other?.compareTag("player")) return;
         const damage = this.gameObject.getComponent(EnemyState)?.getDealtDamage(this.damage) ?? this.damage;
-        other.getComponent(PlayerState)?.takeDamage(damage);
+        const dealt = other.getComponent(PlayerState)?.takeDamage(damage, this.gameObject.transform.worldCenter);
+        // Its sprite strikes (enemy/EnemySprite.js).
+        if (dealt > 0) this.gameObject.getComponent(EnemySprite)?.play("attack");
     }
 }

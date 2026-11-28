@@ -10,15 +10,20 @@ import ItemBody from "./ItemBody.js";
 import Pickup from "./Pickup.js";
 import { SheetSprite } from "./SheetSprite.js";
 import { openChest } from "./Loot.js";
+import { ITEM_SCALES } from "../Config.js";
 
 // The floor's pickups (hearts and keys, taken on touch) and chests (opened with F).
 
-// Sprite pixels to world pixels.
-const PIXEL_SCALE = 1.5;
+/** World pixels per sprite pixel for the thing named `key` in Config.js ITEM_SCALES. */
+export function itemScale(key) {
+    const scale = ITEM_SCALES[key];
+    return Number.isFinite(scale) && scale > 0 ? scale : 1;
+}
 
-/** A prefab drawn from a whole image of `width` x `height` sprite pixels. */
-function useSprite(prefab, path, width, height) {
-    prefab.transform.scale.set(Math.round(width * PIXEL_SCALE), Math.round(height * PIXEL_SCALE));
+/** A prefab drawn from a whole image of `width` x `height` sprite pixels, scaled by ITEM_SCALES[key]. */
+function useSprite(prefab, key, path, width, height) {
+    const scale = itemScale(key);
+    prefab.transform.scale.set(Math.round(width * scale), Math.round(height * scale));
     prefab.getComponent(SpriteRenderer).imageSmoothing = false;
     Object.assign(prefab.getComponent(SheetSprite), {
         path,
@@ -32,21 +37,23 @@ function useSprite(prefab, path, width, height) {
 // Taken only while it heals something: at full health it stays, and the player pushes it.
 // Healing stops at the max, so a double heart with less than two hearts missing just fills up.
 class HeartPickupPrefab extends Prefab {
-    constructor(name, sprite, heal) {
+    constructor(name, key, sprite, heal) {
         super(name, SpriteRenderer, SheetSprite, Rigidbody, Collider, Pickup);
         this.tag = "pickup";
-        useSprite(this, ...sprite);
+        useSprite(this, key, ...sprite);
         ItemBody.setup(this, { mass: 0.5 });
 
         const pickup = this.getComponent(Pickup);
+        // Shown as a heart on the map (gui/MapIcons.js).
+        pickup.mapIcon = "heart";
         pickup.canCollectWith = (_, playerState) => playerState.canHeal;
         pickup.onCollect = (_, playerState) => playerState.heal(heal);
     }
 }
 
-export const HalfHeart = new HeartPickupPrefab("Half Heart", ["assets/sprites/half_heart.png", 16, 14], 0.5);
-export const Heart = new HeartPickupPrefab("Heart", ["assets/sprites/heart.png", 16, 13], 1);
-export const DoubleHeart = new HeartPickupPrefab("Double Heart", ["assets/sprites/double_heart.png", 24, 14], 2);
+export const HalfHeart = new HeartPickupPrefab("Half Heart", "halfHeart", ["assets/sprites/half_heart.png", 16, 14], 0.5);
+export const Heart = new HeartPickupPrefab("Heart", "heart", ["assets/sprites/heart.png", 16, 13], 1);
+export const DoubleHeart = new HeartPickupPrefab("Double Heart", "doubleHeart", ["assets/sprites/double_heart.png", 24, 14], 2);
 
 // ---- Keys ------------------------------------------------------------------------------
 
@@ -55,8 +62,8 @@ class KeyPrefab extends Prefab {
     constructor() {
         super("Key", SpriteRenderer, SheetSprite, Rigidbody, Collider, Pickup);
         this.tag = "pickup";
-        useSprite(this, "assets/sprites/key.png", 14, 20);
-        ItemBody.setup(this, { mass: 0.4, radius: 10 });
+        useSprite(this, "key", "assets/sprites/key.png", 14, 20);
+        ItemBody.setup(this, { mass: 0.4, radius: Math.min(this.transform.scale.x, this.transform.scale.y) / 2 });
 
         this.getComponent(Pickup).onCollect = (_, playerState) => { playerState.keys++; };
     }
@@ -98,11 +105,11 @@ export class Chest extends Component {
 }
 
 class ChestPrefab extends Prefab {
-    constructor(name, path, locked) {
+    constructor(name, key, path, locked) {
         super(name, SpriteRenderer, SheetSprite, Rigidbody, Collider, Interactable, Chest);
-        useSprite(this, path, 30, 23);
+        useSprite(this, key, path, 30, 23);
         // Heavy: it budges, but doesn't fly off.
-        ItemBody.setup(this, { mass: 3, radius: 16 });
+        ItemBody.setup(this, { mass: 3, radius: Math.round(this.transform.scale.y * 0.45) });
 
         this.getComponent(Chest).locked = locked;
         const interactable = this.getComponent(Interactable);
@@ -112,5 +119,5 @@ class ChestPrefab extends Prefab {
     }
 }
 
-export const CommonChest = new ChestPrefab("Chest", "assets/sprites/chest.png", false);
-export const LockedChest = new ChestPrefab("Locked Chest", "assets/sprites/locked_chest.png", true);
+export const CommonChest = new ChestPrefab("Chest", "chest", "assets/sprites/chest.png", false);
+export const LockedChest = new ChestPrefab("Locked Chest", "lockedChest", "assets/sprites/locked_chest.png", true);

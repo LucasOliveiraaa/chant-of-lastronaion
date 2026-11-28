@@ -6,16 +6,17 @@ import Rigidbody from "../../../engine/physics/Rigidbody.js";
 import PlayerState from "../player/PlayerState.js";
 import Pickup from "./Pickup.js";
 import Shadow from "./Shadow.js";
+import { ITEM_FRICTION, ITEM_PUSH_SPEED } from "../Config.js";
 
-// Velocity lost per second: slides a while after a push, then stops.
-const DAMPING = 3;
+// Velocity lost per second (Config.js ITEM_FRICTION): slides a little after a push, then stops.
+const DAMPING = ITEM_FRICTION;
 const BOUNCINESS = 0.3;
 // Speed (pixels per second) a projectile's hit gives a body of mass 1; lighter ones fly further.
-const PUSH_SPEED = 90;
+const PUSH_SPEED = ITEM_PUSH_SPEED;
 // Speed a dropped item pops out with, so a pile spreads out.
-const POP_SPEED = 120;
+const POP_SPEED = 180;
 // Pull of the Magnet, in pixels per second squared, on pickups the player can take.
-const MAGNET_ACCELERATION = 600;
+const MAGNET_ACCELERATION = 1400;
 
 // The physical body every item on the floor has (pickups, items, chests): it slides when the
 // player, an enemy or a projectile pushes it, and casts a shadow.

@@ -1,38 +1,51 @@
 import Weapon from "./Weapon.js";
 import { PlayerProjectile } from "../combat/Projectile.js";
 
-// Wide frontal wave.
+// The three weapons, offered in the first room (weapons/WeaponPickups.js). A volley hurts each
+// enemy once and every projectile that touches an enemy is spent, so coverage matters more
+// than count: few projectiles, spaced out (coverageSpacing), over a modest range.
+
+// Balanced: a short fan in front.
 export const Guitar = new Weapon({
     name: "guitar",
     displayName: "Violão",
+    description: "Um leque de notas à frente",
     damage: 1,
-    range: 140,
-    shape: { n: 1, ne: 0.8, e: 0.35, w: 0.35, nw: 0.8 },
+    range: 105,
+    shape: { n: 1, ne: 0.75, e: 0.3, w: 0.3, nw: 0.75 },
     projectile: PlayerProjectile,
-    projectileSpeed: 360,
-    cooldown: 0.6,
+    projectileSpeed: 340,
+    cooldown: 0.65,
+    coverageSpacing: 28,
+    maxProjectiles: 7,
 });
 
-// Short pulse all around the player.
+// Close quarters: a weak pulse all around, slow to repeat.
 export const Drum = new Weapon({
     name: "drum",
     displayName: "Tambor",
-    damage: 0.5,
-    range: 80,
+    description: "Um pulso ao seu redor",
+    damage: 0.75,
+    range: 68,
     shape: { n: 1, ne: 1, e: 1, se: 1, s: 1, sw: 1, w: 1, nw: 1 },
     projectile: PlayerProjectile,
-    projectileSpeed: 300,
-    cooldown: 0.8,
+    projectileSpeed: 280,
+    cooldown: 0.9,
+    coverageSpacing: 34,
+    maxProjectiles: 12,
 });
 
-// Long, narrow thrust forward.
+// Reach: a narrow, hard-hitting thrust that must be aimed.
 export const Flute = new Weapon({
     name: "flute",
     displayName: "Flauta",
-    damage: 1.5,
-    range: 220,
-    shape: { n: 1, ne: 0.15, nw: 0.15 },
+    description: "Um sopro longo e certeiro",
+    damage: 1.25,
+    range: 170,
+    shape: { n: 1, ne: 0.1, nw: 0.1 },
     projectile: PlayerProjectile,
-    projectileSpeed: 480,
-    cooldown: 0.7,
+    projectileSpeed: 440,
+    cooldown: 0.75,
+    coverageSpacing: 16,
+    maxProjectiles: 3,
 });

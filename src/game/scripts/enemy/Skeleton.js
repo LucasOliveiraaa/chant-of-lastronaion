@@ -7,8 +7,23 @@ import EnemyState from "./EnemyState.js";
 import EnemyAI from "./nav/EnemyAI.js";
 import { retreatDirection } from "./nav/Steering.js";
 import Projectile, { ProjectilePrefab } from "../combat/Projectile.js";
+import EnemySprite from "./EnemySprite.js";
+import { BONE_SPRITE } from "./EnemySheets.js";
+import { PROJECTILE_HEIGHT } from "../Config.js";
 
-export const Bone = new ProjectilePrefab("Bone", { color: "#EDE6D3", radius: 4, side: Projectile.ENEMY });
+// The bone from the skeleton's sheet, spinning as it flies; its hitbox is a small circle on the
+// ground below it.
+export const Bone = new ProjectilePrefab("Bone", {
+    radius: 4,
+    side: Projectile.ENEMY,
+    sprite: {
+        path: BONE_SPRITE.path,
+        position: new Vector2(BONE_SPRITE.x, BONE_SPRITE.y),
+        size: new Vector2(BONE_SPRITE.w, BONE_SPRITE.h),
+    },
+    spriteSize: new Vector2(20, Math.round(20 * BONE_SPRITE.h / BONE_SPRITE.w)),
+    spin: 720,
+});
 
 // Keeps its distance from the player while throwing bones at it.
 export class BoneThrower extends Component {
@@ -47,7 +62,8 @@ export class BoneThrower extends Component {
         this.#timer -= Time.deltaTime;
         if (this.#timer <= 0 && ai.canShoot(this.range)) {
             this.#timer = this.cooldown;
-            Projectile.spawn(Bone, ai.position, {
+            this.gameObject.getComponent(EnemySprite)?.play("attack", 0.45);
+            Projectile.spawn(Bone, ai.position.subtract(new Vector2(0, PROJECTILE_HEIGHT)), {
                 direction: ai.directionToTarget,
                 damage: this.state.getDealtDamage(this.damage),
                 speed: this.boneSpeed,
@@ -59,7 +75,7 @@ export class BoneThrower extends Component {
 // 80% of the player's speed, 1.5 health; each bone does 0.5 damage.
 export class SkeletonPrefab extends EnemyPrefab {
     constructor() {
-        super("Skeleton", { size: 26, color: "#D8D2C0", health: 1.5 }, BoneThrower);
+        super("Skeleton", { size: 24, color: "#D8D2C0", health: 1.5, sheet: "skeleton", spriteHeight: 46 }, BoneThrower);
         this.getComponent(BoneThrower).speed = speedOf(0.8);
     }
 }

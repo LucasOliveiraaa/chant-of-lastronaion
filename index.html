@@ -1,16 +1,87 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>The Chant of Lastronaion</title>
+    <meta name="description" content="Um roguelike de peregrinação por um templo esquecido, onde a música é a sua única arma.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=block">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <canvas id="game"></canvas>
+    <header class="hero">
+        <h1>The Chant of Lastronaion</h1>
+    </header>
+
+    <main>
+        <section class="intro">
+            <p>
+                Nas profundezas de um templo esquecido, ergue-se a estátua de Lastronaion. Você é um
+                peregrino em busca da iluminação, e a sua única arma é a música.
+            </p>
+            <p>
+                Escolha entre o violão, o tambor e a flauta, e atravesse andares gerados a cada
+                jornada: salas cheias de criaturas, portas trancadas, baús e itens que mudam o seu
+                destino. No fim de cada andar, um guardião espera por você.
+            </p>
+            <p>
+                A peregrinação termina diante da estátua. O que você encontrará lá, só a jornada dirá.
+            </p>
+        </section>
+
+        <section class="game" aria-label="Jogo">
+            <div class="frame" id="frame" tabindex="0">
+                <canvas id="game" width="960" height="540" data-resolution="fixed"></canvas>
+                <p class="hint" id="hint">Clique no jogo para jogar</p>
+            </div>
+            <div class="toolbar">
+                <button type="button" id="fullscreen">Tela cheia</button>
+            </div>
+        </section>
+
+        <section class="controls" aria-label="Controles">
+            <h2>Controles</h2>
+            <dl>
+                <div><dt>W A S D</dt><dd>Andar</dd></div>
+                <div><dt>Setas</dt><dd>Tocar a arma na direção</dd></div>
+                <div><dt>F</dt><dd>Pegar, abrir, interagir</dd></div>
+                <div><dt>Espaço</dt><dd>Escolher o próximo item</dd></div>
+                <div><dt>Tab</dt><dd>Ver o mapa (segure)</dd></div>
+                <div><dt>Esc / P</dt><dd>Pausar</dd></div>
+            </dl>
+        </section>
+    </main>
+
+    <footer>
+        <p>The Chant of Lastronaion</p>
+    </footer>
+
+    <script>
+        // The page around the game: full screen, and keeping the game's keys from scrolling it.
+        const frame = document.getElementById("frame");
+        const hint = document.getElementById("hint");
+        const GAME_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "Tab"]);
+
+        const playing = () => document.activeElement === frame || document.fullscreenElement === frame;
+        const showHint = () => { hint.hidden = playing(); };
+
+        frame.addEventListener("pointerdown", () => frame.focus());
+        frame.addEventListener("focus", showHint);
+        frame.addEventListener("blur", showHint);
+        document.addEventListener("fullscreenchange", () => { frame.focus(); showHint(); });
+
+        // While the game has the focus, its keys don't scroll the page.
+        window.addEventListener("keydown", event => {
+            if (playing() && GAME_KEYS.has(event.code)) event.preventDefault();
+        });
+
+        document.getElementById("fullscreen").addEventListener("click", () => {
+            if (document.fullscreenElement) document.exitFullscreen();
+            else frame.requestFullscreen?.().then(() => frame.focus()).catch(() => {});
+        });
+    </script>
     <script type="module" src="src/main.js"></script>
 </body>
 </html>

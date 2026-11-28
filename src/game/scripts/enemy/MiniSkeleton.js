@@ -9,7 +9,7 @@ export class MiniSkeletonPrefab extends EnemyPrefab {
     summonOnly = true;
 
     constructor() {
-        super("Mini Skeleton", { size: 18, color: "#CFC8B2", health: 0.5 }, Chaser, ContactDamage);
+        super("Mini Skeleton", { size: 18, color: "#CFC8B2", health: 0.5, sheet: "miniSkeleton", spriteHeight: 26 }, Chaser, ContactDamage);
         this.getComponent(Chaser).speed = speedOf(0.9);
         this.getComponent(ContactDamage).damage = 0.5;
         // Summoned in numbers: drops nothing, or the boss fight would farm loot.

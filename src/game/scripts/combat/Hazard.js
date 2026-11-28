@@ -92,7 +92,7 @@ export default class Hazard extends Renderer {
         const bounds = collider ? collider.getBounds(player) : null;
         const center = bounds ? bounds.min.add(bounds.max).divide(2) : player.transform.worldCenter;
         const r = bounds ? Math.min(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y) / 2 : 0;
-        if (this.overlapsCircle(center, r)) state.takeDamage(this.damage);
+        if (this.overlapsCircle(center, r)) state.takeDamage(this.damage, this.gameObject.transform.worldCenter);
     }
 
     // The transform covers the shape's box, so the renderer isn't culled off-screen.

@@ -114,6 +114,7 @@ class Attempt {
     frontier = new Map(); // empty cells with a door pointing at them
     depths = [];          // distance of each instance through its entry path
     kindCounts = new Map();
+    roomCounts = new Map(); // room id -> how many are placed
     bossInstances = [];
     exitSlots = new Set(); // cells right after a boss, reserved for its exit room
 
@@ -288,7 +289,7 @@ class Attempt {
             w *= cfg.weightModifier({
                 room: c.id, kind, x: at.x, y: at.y, distance: at.depth,
                 roomCount: this.depths.length, frontierSize: this.frontier.size,
-                newDoors: c.open, loops: c.loops, weight: w,
+                newDoors: c.open, loops: c.loops, weight: w, placed: this.roomCounts,
             });
         }
         return w;
@@ -405,6 +406,7 @@ class Attempt {
     place(info, x, y, depth) {
         const instance = this.depths.push(depth) - 1;
         this.kindCounts.set(info.kind, (this.kindCounts.get(info.kind) ?? 0) + 1);
+        this.roomCounts.set(info.id, (this.roomCounts.get(info.id) ?? 0) + 1);
         if (info.kind === "boss") this.bossInstances.push(instance);
 
         this.grid.set(key(x, y), { room: info.id, position: new Vector2(x, y), instance });

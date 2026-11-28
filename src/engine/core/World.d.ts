@@ -32,6 +32,6 @@ export default class World {
     /** Starts the game loop. Throws if init() hasn't finished. */
     run(): void;
     stop(): void;
-    /** Matches the canvas to the window size. */
+    /** Matches the canvas to the window size, unless it has `data-resolution="fixed"` (then its width and height attributes stay). */
     resize(): void;
 }

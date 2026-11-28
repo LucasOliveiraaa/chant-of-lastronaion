@@ -222,3 +222,115 @@ export function showStoryScreen(name, options) {
     Object.assign(screen.getComponent(StoryScreenElement), options);
     return screen;
 }
+
+// ---- Boss intro -----------------------------------------------------------------------
+
+const INTRO_NAME_AT = 0.25;
+const INTRO_HOLD = 2.6;
+const INTRO_FADE_OUT = 0.45;
+const BOSS_NAME_COLOR = "#e0705f";
+const BOSS_TITLE_COLOR = "#b9b09a";
+
+// Black at once (it covers the way into the room), then the boss's name and title; then it
+// fades back to the room and the fight starts.
+class BossIntroElement extends UIElement {
+    raycastTarget = true;
+    bossName = "";
+    bossTitle = "";
+    onDone = null;
+
+    #elapsed = 0;
+    #done = false;
+
+    get #total() {
+        return INTRO_HOLD + INTRO_FADE_OUT;
+    }
+
+    update() {
+        this.#elapsed += Time.unscaledDeltaTime;
+        if (!this.#done && this.#elapsed >= this.#total) {
+            this.#done = true;
+            this.onDone?.();
+        }
+    }
+
+    render(graphics) {
+        const { x, y, w, h } = this.rect;
+        const t = this.#elapsed;
+        const fadeOut = Math.max(0, Math.min(1, (this.#total - t) / INTRO_FADE_OUT));
+        graphics.alpha = fadeOut;
+        graphics.fillRect(x, y, w, h, BACKGROUND);
+
+        // The name rises into place as it appears.
+        const shown = Math.max(0, Math.min(1, (t - INTRO_NAME_AT) / 0.4));
+        if (shown <= 0) return;
+        graphics.alpha = shown * fadeOut;
+        const cx = Math.round(x + w / 2);
+        const cy = Math.round(y + h / 2);
+        const rise = Math.round((1 - shown) * 12);
+        graphics.drawText(this.bossName, cx, cy - 12 + rise, {
+            font: font(24), color: BOSS_NAME_COLOR, align: "center", baseline: "middle",
+        });
+        const lineW = Math.round(Math.min(w - 2 * MARGIN, graphics.measureText(this.bossName, font(24))) * shown);
+        graphics.fillRect(cx - Math.round(lineW / 2), cy + 8 + rise, lineW, 3, BOSS_NAME_COLOR);
+        graphics.drawText(this.bossTitle, cx, cy + 28 + rise, {
+            font: font(BODY_SIZE), color: BOSS_TITLE_COLOR, align: "center", baseline: "middle",
+        });
+    }
+}
+
+/** The black screen with a boss's name before its fight; `onDone` when it has faded out. */
+export function showBossIntro(bossName, bossTitle, onDone) {
+    const screen = createScreen("Boss Intro", BossIntroElement);
+    Object.assign(screen.getComponent(BossIntroElement), { bossName, bossTitle, onDone });
+    return screen;
+}
+
+// ---- Pause ------------------------------------------------------------------------------
+
+const PAUSE_SHADE = "rgba(8, 6, 5, 0.78)";
+const PAUSE_LABEL = "#8d8676";
+
+// Over the frozen game: the run's time and score, and the way back or out.
+class PauseScreenElement extends UIElement {
+    raycastTarget = true;
+    /** { time, score, rows: [label, value][] } */
+    stats = null;
+    onResume = null;
+    onExit = null;
+
+    start() {
+        const resume = createButton(this.gameObject, "Continuar", () => this.onResume?.());
+        resume.rectTransform.anchoredPosition.set(0, 60);
+        const exit = createButton(this.gameObject, "Sair", () => this.onExit?.());
+        exit.rectTransform.anchoredPosition.set(0, 60 + BUTTON_HEIGHT + 12);
+    }
+
+    render(graphics) {
+        const { x, y, w, h } = this.rect;
+        graphics.fillRect(x, y, w, h, PAUSE_SHADE);
+        const cx = Math.round(x + w / 2);
+        const cy = Math.round(y + h / 2);
+
+        graphics.drawText("Pausado", cx, cy - 120, { font: font(24), color: TEXT_COLOR, align: "center", baseline: "middle" });
+
+        const stats = this.stats;
+        if (!stats) return;
+        // Time and score big, the details small beneath.
+        const columns = [["Tempo", stats.time], ["Pontos", String(stats.score)]];
+        columns.forEach(([label, value], i) => {
+            const colX = cx + (i === 0 ? -110 : 110);
+            graphics.drawText(label, colX, cy - 70, { font: font(8), color: PAUSE_LABEL, align: "center", baseline: "middle" });
+            graphics.drawText(value, colX, cy - 48, { font: font(16), color: TEXT_COLOR, align: "center", baseline: "middle" });
+        });
+        const details = stats.rows.map(([label, value]) => `${label} ${value}`).join("   ");
+        graphics.drawText(details, cx, cy - 12, { font: font(8), color: PAUSE_LABEL, align: "center", baseline: "middle" });
+    }
+}
+
+/** The pause screen over the game. */
+export function showPauseScreen(stats, onResume, onExit) {
+    const screen = createScreen("Pause", PauseScreenElement);
+    Object.assign(screen.getComponent(PauseScreenElement), { stats, onResume, onExit });
+    return screen;
+}

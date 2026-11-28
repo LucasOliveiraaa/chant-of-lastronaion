@@ -1,5 +1,7 @@
 import Component from "../../../engine/core/Component.js";
 import Time from "../../../engine/core/Time.js";
+import Vector2 from "../../../engine/math/Vector2.js";
+import { PLAYER_HIT_INVULNERABILITY, PLAYER_HIT_KNOCKBACK, STAT_CAPS, DEV_DUNGEON } from "../Config.js";
 
 const BASE_MAX_HEALTH = 3;
 // What the stats start at; held items add to them (see recomputeStats).
@@ -7,6 +9,18 @@ const BASE_STATS = Object.freeze({ speed: 1, attack: 1, range: 1, luck: 0, damag
 // Speed can't make the player crawl or fly.
 const MIN_SPEED = 0.4;
 const MAX_SPEED = 2;
+// How fast a hit's knockback fades (per second).
+const KNOCKBACK_DECAY = 9;
+
+/**
+ * Diminishing returns above `base`: approaches `cap` but never reaches it, the first bonus
+ * counting almost fully. At or below the base (penalties) the value counts as it is.
+ */
+function softCap(value, base, cap) {
+    if (!(cap > base) || value <= base) return value;
+    const room = cap - base;
+    return base + room * (1 - Math.exp(-(value - base) / room));
+}
 
 export default class PlayerState extends Component {
     // ---- Health ----------------------------------------------------------
@@ -15,7 +29,7 @@ export default class PlayerState extends Component {
     maxHealth = BASE_MAX_HEALTH;
 
     // Seconds of invulnerability after taking damage.
-    damageCooldown = 1;
+    damageCooldown = PLAYER_HIT_INVULNERABILITY;
     damageCooldownRemaining = 0;
 
     // ---- Combat modifiers --------------------------------------------------
@@ -77,9 +91,16 @@ export default class PlayerState extends Component {
         this.discoveredChambers = new Set();
     }
 
+    // Pushed away by the last hit; fades out quickly (PlayerMovement adds it to the walk).
+    knockbackVelocity = Vector2.zero();
+
     update() {
         if (this.damageCooldownRemaining > 0) {
             this.damageCooldownRemaining = Math.max(0, this.damageCooldownRemaining - Time.deltaTime);
+        }
+        if (this.knockbackVelocity.length() > 0) {
+            const left = this.knockbackVelocity.multiply(Math.exp(-KNOCKBACK_DECAY * Time.deltaTime));
+            this.knockbackVelocity = left.length() < 5 ? Vector2.zero() : left;
         }
     }
 
@@ -90,6 +111,7 @@ export default class PlayerState extends Component {
         this.maxHealth = BASE_MAX_HEALTH;
         this.health = this.maxHealth;
         this.damageCooldownRemaining = 0;
+        this.knockbackVelocity = Vector2.zero();
         this.controlsLocked = false;
         this.keys = 0;
         this.items = [];
@@ -99,7 +121,12 @@ export default class PlayerState extends Component {
     /** Loses health even while invulnerable (an item's price, not a hit). */
     loseHealth(amount) {
         if (this.isDead || !(amount > 0)) return;
-        this.health = Math.max(0, this.health - amount);
+        this.health = Math.max(this.#lowestHealth, this.health - amount);
+    }
+
+    // In the developer dungeon the player can't die: health stops at half a heart.
+    get #lowestHealth() {
+        return DEV_DUNGEON ? Math.min(0.5, this.maxHealth) : 0;
     }
 
     // ---- Stats and inventory -------------------------------------------------
@@ -124,11 +151,13 @@ export default class PlayerState extends Component {
             for (const flag of item.flags ?? []) flags[flag] = (flags[flag] ?? 0) + 1;
         }
 
-        this.speedMultiplier = Math.min(MAX_SPEED, Math.max(MIN_SPEED, total.speed));
-        this.damageDealtMultiplier = Math.max(0.1, total.attack);
-        this.rangeMultiplier = Math.max(0.25, total.range);
+        // Bonuses with diminishing returns up to STAT_CAPS (Config.js).
+        this.speedMultiplier = Math.min(MAX_SPEED, Math.max(MIN_SPEED, softCap(total.speed, BASE_STATS.speed, STAT_CAPS.speed)));
+        this.damageDealtMultiplier = Math.max(0.1, softCap(total.attack, BASE_STATS.attack, STAT_CAPS.attack));
+        this.rangeMultiplier = Math.max(0.25, softCap(total.range, BASE_STATS.range, STAT_CAPS.range));
         this.damageTakenMultiplier = Math.max(0, total.damageTaken);
-        this.luck = total.luck;
+        // Luck adds up plainly; past the cap it does nothing (items/Luck.js clamps it too).
+        this.luck = Math.min(STAT_CAPS.luck, total.luck);
         Object.assign(this, flags);
     }
 
@@ -138,15 +167,20 @@ export default class PlayerState extends Component {
     }
 
     // incomingDamage is the raw damage; damageTakenMultiplier is applied here, once.
+    // `from` (world position of what hit) throws the player away from it.
     // Returns the damage actually taken (0 while invulnerable or dead).
-    takeDamage(incomingDamage) {
+    takeDamage(incomingDamage, from = null) {
         if (this.isDead || this.isInvulnerable) return 0;
 
         const damage = this.getDamageTaken(incomingDamage);
         if (!(damage > 0)) return 0;
 
-        this.health = Math.max(0, this.health - damage);
+        this.health = Math.max(this.#lowestHealth, this.health - damage);
         this.damageCooldownRemaining = this.damageCooldown;
+        if (from && this.gameObject) {
+            const away = this.gameObject.transform.worldCenter.subtract(from);
+            if (away.length() > 0) this.knockbackVelocity = away.normalize().multiply(PLAYER_HIT_KNOCKBACK);
+        }
 
         console.log("Dano: " + damage);
         if (this.isDead) {

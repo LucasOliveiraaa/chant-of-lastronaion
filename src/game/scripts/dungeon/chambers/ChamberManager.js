@@ -10,9 +10,12 @@ import RoomDoor from "../RoomDoor.js";
 import { loadRoomWallSprites, ROOM_ART_SIZE } from "../RoomVisuals.js";
 import EnemyState from "../../enemy/EnemyState.js";
 import { TILE_WIDTH, ROOM_WIDTH, ROOM_HEIGHT, ROOM_ART_SCALE_X, ROOM_ART_SCALE_Y } from "../../Config.js";
+import PlayerWeapon from "../../player/PlayerWeapon.js";
 import { DIRECTIONS, DIR_NAMES } from "../Directions.js";
-import { dropRoomReward } from "../../items/Loot.js";
+import { dropRoomReward, dropLockedRoomReward } from "../../items/Loot.js";
+import { ROOM_REWARD_HEALTH_LUCK } from "../../Config.js";
 import { instantiateCentered } from "../../items/Drops.js";
+import { RunStats } from "../../RunStats.js";
 
 const ROOM_PIXEL_WIDTH = ROOM_WIDTH * TILE_WIDTH;
 const ROOM_PIXEL_HEIGHT = ROOM_HEIGHT * TILE_WIDTH;
@@ -67,6 +70,8 @@ export default class ChamberManager extends Component {
     #doorVisuals = new Map();
     #roomArt = [];
     #locked = false;
+    // The player has no weapon: every door stays shut until one is taken.
+    #unarmed = false;
     #built = false;
 
     get bounds() {
@@ -83,8 +88,23 @@ export default class ChamberManager extends Component {
             .map(spawn => spawn.gameObject);
     }
 
+    /** Shut: a fight is on, or the player has no weapon yet. */
+    get kind() {
+        return this.blueprint?.kind ?? "normal";
+    }
+
+    /** The total health of the room's enemies, at this floor's difficulty. */
+    get enemyHealth() {
+        let total = 0;
+        for (const { spawn, trigger } of this.blueprint?.spawnPoints() ?? []) {
+            if (trigger !== "enter" || spawn.category !== "enemy") continue;
+            total += (spawn.prefab.getComponent(EnemyState)?.health ?? 0) * EnemyState.difficulty;
+        }
+        return total;
+    }
+
     get locked() {
-        return this.#locked;
+        return this.#locked || this.#unarmed;
     }
 
     static roomOrigin(position) {
@@ -97,12 +117,23 @@ export default class ChamberManager extends Component {
 
     update() {
         if (this.#locked && this.enemiesAlive === 0) this.#clear();
+        const unarmed = this.#playerUnarmed();
+        if (unarmed !== this.#unarmed) {
+            this.#unarmed = unarmed;
+            this.#applyLocks();
+        }
+    }
+
+    #playerUnarmed() {
+        const weapon = GameObject.findWithTag("player")?.getComponent(PlayerWeapon);
+        return !!weapon && !weapon.weapon;
     }
 
     build() {
         if (this.#built) return;
         if (!this.blueprint) throw new Error("ChamberManager has no chamber blueprint.");
         this.#built = true;
+        this.#unarmed = this.#playerUnarmed();
 
         if (this.savedState) {
             this.consumedSpawns = new Set([...this.consumedSpawns, ...this.savedState.consumed]);
@@ -144,6 +175,23 @@ export default class ChamberManager extends Component {
             .filter(({ gameObject }) => !gameObject.isDestroyed)
             .map(({ prefab, gameObject }) => ({ prefab, snapshot: snapshot(gameObject) }));
         return { consumed: this.collectConsumedSpawns(), cleared: this.cleared, live, drops };
+    }
+
+    /** What's in the room now: its spawns and drops still there (GameObjects). */
+    liveObjects() {
+        return [...this.#spawned.map(spawn => spawn.gameObject), ...this.#drops.map(drop => drop.gameObject)]
+            .filter(gameObject => !gameObject.isDestroyed);
+    }
+
+    /**
+     * What a room holds without being loaded (Prefabs): from its saved state, the spawns not used
+     * up and the drops; never visited (state null), what its blueprint places on entering.
+     */
+    static contentsOf(blueprint, state) {
+        const spawns = blueprint.spawnPoints()
+            .filter(point => (point.trigger === "enter" || state?.cleared) && !state?.consumed.has(point.index))
+            .map(point => point.spawn.prefab);
+        return [...spawns, ...(state?.drops ?? []).map(drop => drop.prefab)];
     }
 
     /**
@@ -295,11 +343,11 @@ export default class ChamberManager extends Component {
         const door = this.#doors.find(candidate => candidate.direction === direction);
         if (!door) return;
         door.keyLocked = false;
-        door.setLocked(this.#locked);
+        door.setLocked(this.locked);
         const visual = this.#doorVisuals.get(direction);
         if (!visual) return;
         visual.setKeyLocked(false);
-        if (!this.#locked) visual.open();
+        if (!this.locked) visual.open();
     }
 
     // The door's artwork covers its whole tile.
@@ -328,6 +376,8 @@ export default class ChamberManager extends Component {
             const gameObject = spawn.create(this.spawnCenter(x, y));
             gameObject.transform.setParent(this.gameObject.transform, true);
             gameObject.transform.worldRotation = rotation;
+            // Tougher on later floors (a saved health, restored below, wins).
+            gameObject.getComponent(EnemyState)?.applyDifficulty();
             const saved = this.savedState?.live.get(index);
             if (saved) restore(gameObject, saved);
             this.#spawned.push({ index, category: spawn.category, gameObject });
@@ -336,6 +386,11 @@ export default class ChamberManager extends Component {
 
     #setLocked(locked) {
         this.#locked = locked;
+        this.#applyLocks();
+    }
+
+    #applyLocks() {
+        const locked = this.locked;
         for (const door of this.#doors) door.setLocked(locked);
         // A door that needs a key stays shut either way.
         for (const visual of this.#doorVisuals.values()) {
@@ -351,8 +406,13 @@ export default class ChamberManager extends Component {
 
         const context = { chamber: this, dungeon: this.dungeon, player: GameObject.findWithTag("player") };
         for (const { action, data } of this.blueprint.clearActions) action.run?.(context, data);
-        // Only a fight earns it: rooms without enemies clear as soon as they're entered.
-        if (this.blueprint.clearReward && this.blueprint.hasEnemies) dropRoomReward(this.freeSpotNearCenter(), this);
+        // Only a fight earns the usual reward (rooms without enemies clear as soon as they're
+        // entered); a locked room always pays the key back. Harder fights roll luckier.
+        const locked = this.kind !== "treasure" && !!this.dungeon?.isLockedRoom?.(this.instance);
+        const bonus = this.enemyHealth * ROOM_REWARD_HEALTH_LUCK;
+        if (this.blueprint.hasEnemies) RunStats.rooms++;
+        if (locked) dropLockedRoomReward(this.freeSpotNearCenter(), this, bonus);
+        else if (this.blueprint.hasEnemies && this.blueprint.clearReward) dropRoomReward(this.freeSpotNearCenter(), this, bonus);
         this.notify("ChamberCleared", this);
     }
 }

@@ -16,8 +16,13 @@ import {
     ROOM_HEIGHT,
     ROOM_TRANSITION_DURATION,
     LOCKED_DOOR_CHANCE,
+    LOCKED_DEAD_END_CHANCE,
+    DEV_DUNGEON,
 } from "../Config.js";
 import PlayerState from "../player/PlayerState.js";
+import { RunStats } from "../RunStats.js";
+import EnemyState from "../enemy/EnemyState.js";
+import { FLOOR_DIFFICULTY_MULTIPLIER } from "../Config.js";
 
 const ENTRY_MARGIN = 6;
 const ROOM_PIXEL_WIDTH = ROOM_WIDTH * TILE_WIDTH;
@@ -48,6 +53,8 @@ export default class DungeonManager extends Component {
     #pendingTeleport = null;
     /** Doors that need a key, as edgeKey()s between two room positions. */
     #keyLocks = new Set();
+    /** Rooms behind a key door, as placed when the floor was made (instances). */
+    #lockedRooms = new Set();
     /** @type {RoomTransition | null} */
     #transition = null;
     #timeScaleBeforeTransition = 1;
@@ -164,11 +171,18 @@ export default class DungeonManager extends Component {
         return true;
     }
 
-    // Every door into a treasure room needs a key, and any other with LOCKED_DOOR_CHANCE,
-    // except the ones on the way from the start to the boss and the boss's own doors: the
-    // way down never needs a key.
+    /** Whether the room was behind a key door (even once opened). */
+    isLockedRoom(instance) {
+        return this.#lockedRooms.has(instance);
+    }
+
+    // Every door into a treasure room needs a key; off the way from the start to the boss (and
+    // never on the boss's own doors) a door into a dead end with LOCKED_DEAD_END_CHANCE, any
+    // other with LOCKED_DOOR_CHANCE. The room behind it, the one farther from the start, is a
+    // locked room (see ChamberManager's rewards).
     #placeKeyLocks() {
         this.#keyLocks.clear();
+        this.#lockedRooms.clear();
         const start = this.getRoom(0, 0);
         const boss = this.result.rooms.find(room => this.#kindOf(room) === "boss");
         const protectedEdges = new Set();
@@ -189,7 +203,14 @@ export default class DungeonManager extends Component {
 
                 const kinds = [this.#kindOf(room), this.#kindOf(neighbor)];
                 if (kinds.some(kind => UNLOCKABLE_KINDS.has(kind))) continue;
-                if (kinds.includes("treasure") || Math.random() < LOCKED_DOOR_CHANCE) this.#keyLocks.add(key);
+                const behind = neighbor.distance >= room.distance ? neighbor : room;
+                if (behind.distance === 0) continue;
+                const deadEnd = this.#neighbors(behind).length === 1;
+                const chance = deadEnd ? LOCKED_DEAD_END_CHANCE : LOCKED_DOOR_CHANCE;
+                if (kinds.includes("treasure") || Math.random() < chance) {
+                    this.#keyLocks.add(key);
+                    this.#lockedRooms.add(behind.instance);
+                }
             }
         }
     }
@@ -262,6 +283,15 @@ export default class DungeonManager extends Component {
         return true;
     }
 
+    // Config.js DEV_DUNGEON: the workshop (every pickup) with one door, to the arena (both bosses).
+    #devDungeon() {
+        const rooms = [
+            { room: this.library.devRoom("dev workshop"), position: new Vector2(0, 0), instance: 0, distance: 0 },
+            { room: this.library.devRoom("dev arena"), position: new Vector2(1, 0), instance: 1, distance: 1 },
+        ];
+        return { rooms, roomCount: rooms.length };
+    }
+
     configFor(floor) {
         return this.library.floorPlan(floor, this.config, this.floorCount).config;
     }
@@ -315,12 +345,22 @@ export default class DungeonManager extends Component {
         this.#roomStates.clear();
 
         this.floor = floor;
-        const plan = this.library.floorPlan(floor, this.config, this.floorCount);
-        this.result = generateDungeonWithStats(plan.rooms, this.library.startRoomFor(floor), plan.config);
+        RunStats.floor = Math.max(RunStats.floor, floor);
+        EnemyState.difficulty = FLOOR_DIFFICULTY_MULTIPLIER ** (floor - 1);
+        if (DEV_DUNGEON) {
+            this.result = this.#devDungeon();
+        } else {
+            const plan = this.library.floorPlan(floor, this.config, this.floorCount);
+            this.result = generateDungeonWithStats(plan.rooms, this.library.startRoomFor(floor), plan.config);
+        }
         for (const room of this.result.rooms) {
             this.#rooms.set(roomKey(room.position.x, room.position.y), room);
         }
-        this.#placeKeyLocks();
+        if (!DEV_DUNGEON) this.#placeKeyLocks();
+        else {
+            this.#keyLocks.clear();
+            this.#lockedRooms.clear();
+        }
         console.log(`Andar ${floor}/${this.floorCount}: ${this.result.roomCount} salas, ${this.#keyLocks.size} portas trancadas.`);
 
         this.playerState ??= this.player?.getComponent(PlayerState) ?? null;

@@ -1,5 +1,6 @@
 import ChamberBlueprint from "./ChamberBlueprint.js";
 import { Stairs, Statue } from "../spawns/Spawns.js";
+import { ROOM_REPEAT_PENALTY } from "../../Config.js";
 
 export const EXIT_KIND = "exit";
 export const STATUE_KIND = "statue";
@@ -21,14 +22,17 @@ export default class ChamberLibrary {
 
     #floorRooms = new Map();
 
-    /** Rooms available on a floor; floor-specific chambers are preferred by Dung. */
+    /** Rooms available on a floor; a floor's own boss and start rooms are preferred by Dung. */
     roomsForFloor(floor) {
         if (!this.#floorRooms.has(floor)) {
             const rooms = new Map();
             for (const room of this.rooms.values()) {
                 const { blueprint } = room;
-                if (!blueprint.allowsFloor(floor)) continue;
-                rooms.set(room.id, { ...room, priority: blueprint.floors ? 1 : 0 });
+                if (!blueprint.allowsFloor(floor) || blueprint.dev) continue;
+                // A boss or start room made for a floor replaces the general ones there; other
+                // rooms made for a floor only join the pool, for variety.
+                const replaces = blueprint.floors && (blueprint.kind === "boss" || blueprint.kind === "start");
+                rooms.set(room.id, { ...room, priority: replaces ? 1 : 0 });
             }
             this.#floorRooms.set(floor, rooms);
         }
@@ -51,7 +55,20 @@ export default class ChamberLibrary {
         const rooms = new Map([...this.roomsForFloor(floor)].filter(([, room]) =>
             !exitKinds.includes(room.kind) || room.kind === exit
         ));
-        return { rooms, config: { ...config, boss: { ...boss, exit } } };
+        return { rooms, config: { ...config, boss: { ...boss, exit }, weightModifier: this.#variety(config.weightModifier) } };
+    }
+
+    // Each room of a chamber already on the floor makes another of it ROOM_REPEAT_PENALTY times
+    // as likely, whatever its doors: more different rooms per floor.
+    #variety(inner) {
+        return context => {
+            const template = this.rooms.get(context.room)?.blueprint.template;
+            let repeats = 0;
+            for (const [id, count] of context.placed) {
+                if (this.rooms.get(id)?.blueprint.template === template) repeats += count;
+            }
+            return Math.pow(ROOM_REPEAT_PENALTY, repeats) * (inner?.(context) ?? 1);
+        };
     }
 
     startRoomFor(floor) {
@@ -118,7 +135,7 @@ export default class ChamberLibrary {
             }
         }
 
-        if (template.kind === "start") {
+        if (template.kind === "start" && !template.dev) {
             if (added.length !== 1) {
                 throw new Error(`Chamber "${template.name}": a start chamber needs exactly one fixed door set.`);
             }
@@ -126,6 +143,13 @@ export default class ChamberLibrary {
         }
         this.#floorRooms.clear();
         return added;
+    }
+
+    /** The room id of a developer chamber, by its name. */
+    devRoom(name) {
+        const blueprint = this.blueprints.find(candidate => candidate.dev && candidate.template === name);
+        if (!blueprint) throw new Error(`There's no developer chamber named "${name}".`);
+        return blueprint.id;
     }
 
     blueprintOf(roomId) {
