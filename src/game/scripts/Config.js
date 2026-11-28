@@ -5,6 +5,10 @@ export const ROOM_WIDTH = 17;
 export const ROOM_HEIGHT = 11;
 export const DOOR_WIDTH = 1;
 
+// Draws every collider and trigger (walls, doors, door barriers, player, enemies,
+// projectiles, items...). Turn off for production.
+export const DEBUG_VIEW = true;
+
 export const INTERACTABLE_RANGE = 50;
 
 // Crisp at multiples of 8px.

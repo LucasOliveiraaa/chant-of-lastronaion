@@ -7,6 +7,9 @@ export default class Collider extends Component {
     static SQUARE = "square";
     static CIRCLE = "circle";
 
+    // Draws every collider's gizmo, whatever its own debug flag says.
+    static debugAll = false;
+
     type = Collider.SQUARE;
 
     debug = false;
@@ -81,7 +84,7 @@ export default class Collider extends Component {
     }
 
     onDrawGizmos(graphics) {
-        if (!this.debug) return;
+        if (!this.debug && !Collider.debugAll) return;
 
         const color = this.gizmoColor;
         if (!this.isCircle) {

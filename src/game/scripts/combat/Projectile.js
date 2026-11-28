@@ -147,7 +147,6 @@ export class ProjectilePrefab extends Prefab {
         collider.type = Collider.CIRCLE;
         collider.radius = radius;
         collider.isTrigger = true;
-        collider.debug = true;
         collider.offset = colliderOffset;
 
         this.getComponent(Projectile).side = side;

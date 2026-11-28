@@ -10,6 +10,9 @@ export default class Collider extends Component {
     static readonly SQUARE: "square";
     static readonly CIRCLE: "circle";
 
+    /** Draws every collider as a gizmo, regardless of `debug`. Default false. */
+    static debugAll: boolean;
+
     type: ColliderType;
 
     /** Draws the collider as a gizmo. Default false. */

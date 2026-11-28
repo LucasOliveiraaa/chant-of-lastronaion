@@ -20,8 +20,6 @@ export default class Enemy extends Component {
         const renderer = this.gameObject.getComponent(SolidRenderer);
         if (renderer) renderer.color = "#550000";
 
-        this.gameObject.getComponent(Collider).debug = true;
-
         this.rb = this.gameObject.getComponent(Rigidbody);
         this.rb.gravityScale = 0;
         this.rb.freezeRotation = true;

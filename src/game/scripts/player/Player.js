@@ -33,7 +33,6 @@ export class PlayerPrefab extends Prefab {
         collider.type = Collider.CIRCLE;
         collider.radius = 8;
         collider.offset = new Vector2(0, 15);
-        collider.debug = true;
 
         this.getComponent(PlayerWeapon).weapon = Guitar;
     }

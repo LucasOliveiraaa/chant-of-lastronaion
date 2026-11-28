@@ -66,7 +66,6 @@ export default class TileManager extends Component {
 
         if (door && collider) {
             collider.size.set(TILE_WIDTH * 0.5, TILE_WIDTH * 0.5);
-            collider.debug = true;
         }
 
         this.setDoorBarrier(this._tile?.door ? door?.direction ?? null : null);
@@ -99,7 +98,6 @@ export default class TileManager extends Component {
         if (!this._doorBarrier) {
             this._doorBarrier = new GameObject("Door Barrier", Collider);
             this._doorBarrier.transform.setParent(this.gameObject.transform, false);
-            this._doorBarrier.getComponent(Collider).debug = true;
         }
 
         const depth = DOOR_BARRIER_DEPTH;
