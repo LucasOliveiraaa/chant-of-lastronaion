@@ -28,9 +28,13 @@ const DOOR_SPRITES = {
             ["BossDoorBackground", new Vector2(65, 2)],
             ["BossDoorLeftPlate", new Vector2(1, 48)],
             ["BossDoorRightPlate", new Vector2(65, 48)],
-            ["BossDoorFooter", new Vector2(65, 142)],
         ],
         size: new Vector2(63, 42),
+        // Shown while open: a copy of the frame's bottom with the red light spilling out of
+        // the door onto the floor. Its top `overlap` rows are the frame's bottom rows, so it
+        // sits that far down the frame, its frame part right on the door's, and the light
+        // lies on the floor tile in front of the door.
+        footer: { name: "BossDoorFooter", position: new Vector2(65, 142), size: new Vector2(63, 50), overlap: 28 },
     },
 };
 
@@ -69,12 +73,13 @@ async function loadDoorSprites(model) {
         for (const [name, position] of config.frames) {
             result[name] = sprites.defineSprite(sheet, position, config.size, name);
         }
+        const { footer } = config;
         return {
             frame: result[config.frames[0][0]],
             background: result[config.frames[1][0]],
             left: result[config.frames[2][0]],
             right: result[config.frames[3][0]],
-            footer: config.frames[4] ? result[config.frames[4][0]] : null,
+            footer: footer ? sprites.defineSprite(sheet, footer.position, footer.size, footer.name) : null,
         };
     })();
 
@@ -183,6 +188,7 @@ export class DoorManager extends Component {
         this.frame = this.#makeLayer("DoorFrame", 3);
         this.footer = this.#makeLayer("DoorFooter", 4);
         this.footer.getComponent(SpriteRenderer).enabled = false;
+        this.#placeFooter();
 
         this._sprites = await loadDoorSprites(this.model);
         if (this.isDestroyed) return;
@@ -191,6 +197,19 @@ export class DoorManager extends Component {
         this.footer.getComponent(SpriteRenderer).setSprite(this._sprites.footer);
         this.sliders.setSprites(this._sprites.left, this._sprites.right);
         this.setTargetState(this._targetState);
+    }
+
+    // In the door's own space (rotation 0 is a door in the top wall, the floor below it), so
+    // the light always falls into the room, whatever side the door is on.
+    #placeFooter() {
+        const footer = DOOR_SPRITES[this.model].footer;
+        if (!footer) return;
+        const { scale } = this.gameObject.transform;
+        const pixelY = scale.y / DOOR_SPRITES[this.model].size.y;
+        const height = footer.size.y * pixelY;
+        this.footer.transform.scale.set(scale.x, height);
+        // Local offset from the door's top-left; it rotates with the door around its center.
+        this.footer.transform.position.set(0, footer.overlap * pixelY);
     }
 
     #makeLayer(name, order) {
