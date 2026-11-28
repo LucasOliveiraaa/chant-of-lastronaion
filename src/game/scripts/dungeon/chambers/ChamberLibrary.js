@@ -1,4 +1,5 @@
 import ChamberBlueprint from "./ChamberBlueprint.js";
+import { Stairs } from "../spawns/Spawns.js";
 
 export const EXIT_KIND = "exit";
 
@@ -85,7 +86,7 @@ export default class ChamberLibrary {
             if (added.some(blueprint => blueprint.doorCount !== 1)) {
                 throw new Error(`Chamber "${template.name}": an exit chamber has exactly one door (doorVariants: "dead ends").`);
             }
-            if (!added[0].spawns.some(point => point.trigger === "enter" && point.spawn.name === "stairs")) {
+            if (!added[0].spawns.some(point => point.trigger === "enter" && point.spawn.prefab === Stairs)) {
                 throw new Error(`Chamber "${template.name}": an exit chamber needs a stairs spawn.`);
             }
         }

@@ -1,7 +1,7 @@
 // What a chamber does once its enemies are all defeated: its `onClear` list (Chambers.js).
 //
 //   onClear: [
-//       { action: "spawn", type: "chest", x: 6, y: 4 },
+//       { action: "spawn", type: Chest, x: 6, y: 4 },
 //   ]
 //
 // Each entry names an action registered here. An action has two halves:

@@ -1,5 +1,5 @@
 import { DIR_NAMES } from "../Directions.js";
-import { findSpawn, spawnNames } from "../spawns/Spawns.js";
+import { findSpawn } from "../spawns/Spawns.js";
 import { findClearAction, clearActionNames } from "./ClearActions.js";
 import { isWallStyle, WALL_STYLES } from "../RoomVisuals.js";
 import {
@@ -9,12 +9,11 @@ import {
 } from "../../Config.js";
 
 /** @typedef {import("../generation/Dung").DirName} DirName */
-/** @typedef {import("../spawns/Spawns").SpawnId} SpawnId */
 /** @typedef {import("../spawns/Spawns").SpawnDefinition} SpawnDefinition */
 /** @typedef {import("../../../../engine/core/Prefab.js").default} Prefab */
 /**
  * A spawn point in tile coordinates. Decimals place objects between tile centers.
- * @typedef {{ type: string | SpawnId | Prefab, x: number, y: number, rotation?: number }} SpawnEntry
+ * @typedef {{ type: Prefab, x: number, y: number, rotation?: number }} SpawnEntry
  */
 /**
  * @typedef {{ x: number, y: number, index: number, spawn: SpawnDefinition, trigger: "enter" | "clear", rotation: TileRotation }} SpawnPoint
@@ -158,7 +157,8 @@ export default class ChamberBlueprint {
     #spawnPoint(entry, index, trigger, fail) {
         const { type, x, y, rotation = 0 } = entry ?? {};
         const spawn = findSpawn(type);
-        if (!spawn) fail(`unknown type ${JSON.stringify(type)}. Use a Prefab or one of: ${spawnNames().map(name => `"${name}"`).join(", ")}.`);
+        if (!spawn) fail(`unknown type ${describe(type)}: type must be a Prefab, like Zombie or Heart (import them from dungeon/spawns/Spawns.js).`);
+        if (spawn.prefab.summonOnly) fail(`"${spawn.name}" can't be placed in a chamber; only summoned.`);
         if (!Number.isFinite(x) || !Number.isFinite(y)) fail(`x and y must be numbers (got x: ${x}, y: ${y}).`);
         const normalizedRotation = normalizeRotation(rotation);
         if (normalizedRotation === null) fail(`rotation ${JSON.stringify(rotation)} must be 0, 90, 180, or 270 degrees clockwise.`);
@@ -173,7 +173,7 @@ export default class ChamberBlueprint {
     #buildClearActions(template) {
         const entries = template.onClear ?? [];
         if (!Array.isArray(entries)) {
-            throw new Error(`Chamber "${template.name}": onClear must be a list, like [{ action: "spawn", type: "chest", x: 7, y: 4 }].`);
+            throw new Error(`Chamber "${template.name}": onClear must be a list, like [{ action: "spawn", type: Chest, x: 7, y: 4 }].`);
         }
 
         return entries.map((entry, index) => {
@@ -189,6 +189,10 @@ export default class ChamberBlueprint {
             return { name: entry.action, action, data: action.compile?.(entry, { fail, spawnPoint }) };
         });
     }
+}
+
+function describe(value) {
+    return typeof value === "string" ? `"${value}"` : String(value?.name ?? value);
 }
 
 function parseFloors(template) {
