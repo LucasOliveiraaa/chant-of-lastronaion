@@ -32,8 +32,9 @@ export const FLOOR_COUNT = 2;
 export const DUNGEON_CONFIG = {
     // aim: below 1 because every open door must still get a room, which overshoots.
     size: { target: 12, tolerance: 0.35, aim: 0.65 },
-    // exit: the kind of room placed right behind the boss, the way up (not on the top floor).
-    boss: { distance: 4, exit: "exit" },
+    // exit: the kind of room placed right behind the boss, the way up (stairs). It never
+    // appears anywhere else. finalExit: the same on the last floor, instead of exit (the statue).
+    boss: { distance: 4, exit: "exit", finalExit: "statue" },
     // spread: against tightly packed dungeons, steers growth away from built-up spots and
     // toward the outside. loopBias < 1: fewer extra connections between rooms.
     layout: { spread: 3, loopBias: 0.2 },

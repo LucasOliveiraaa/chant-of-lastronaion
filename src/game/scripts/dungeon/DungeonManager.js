@@ -34,6 +34,8 @@ export default class DungeonManager extends Component {
     result = null;
     currentChamber = null;
     transitionDuration = ROOM_TRANSITION_DURATION;
+    // Set by endGame (the statue was touched).
+    gameEnded = false;
 
     #rooms = new Map();
     #roomStates = new Map();
@@ -112,7 +114,7 @@ export default class DungeonManager extends Component {
     }
 
     requestTransition(position, direction) {
-        if (this.#transition || this.currentChamber?.locked || !DIRECTIONS[direction]) return false;
+        if (this.gameEnded || this.#transition || this.currentChamber?.locked || !DIRECTIONS[direction]) return false;
         this.#pending ??= { position: position.clone(), direction };
         return true;
     }
@@ -128,9 +130,18 @@ export default class DungeonManager extends Component {
     }
 
     configFor(floor) {
-        if (floor < this.floorCount || !this.config.boss?.exit) return this.config;
-        const { exit, ...boss } = this.config.boss;
-        return { ...this.config, boss };
+        return this.library.floorPlan(floor, this.config, this.floorCount).config;
+    }
+
+    /** The end of the game (the statue was touched): everything stops. */
+    endGame() {
+        if (this.gameEnded) return false;
+        this.gameEnded = true;
+        Time.timeScale = 0;
+        if (this.playerState) this.playerState.controlsLocked = true;
+        this.#stopPlayer();
+        this.notify("GameEnded", this);
+        return true;
     }
 
     getRoom(x, y) {
@@ -160,11 +171,8 @@ export default class DungeonManager extends Component {
         this.#roomStates.clear();
 
         this.floor = floor;
-        this.result = generateDungeonWithStats(
-            this.library.roomsForFloor(floor),
-            this.library.startRoomFor(floor),
-            this.configFor(floor)
-        );
+        const plan = this.library.floorPlan(floor, this.config, this.floorCount);
+        this.result = generateDungeonWithStats(plan.rooms, this.library.startRoomFor(floor), plan.config);
         for (const room of this.result.rooms) {
             this.#rooms.set(roomKey(room.position.x, room.position.y), room);
         }

@@ -82,6 +82,33 @@ function instantiateCentered(prefab, center) {
 
 // ---- Sprites --------------------------------------------------------------------------
 
+// Sets the SpriteRenderer's sprite from a rect of a sprite sheet once the sheet is loaded.
+// Sheets and sprites load once, however many objects use them.
+export class SheetSprite extends Component {
+    path = "";
+    // Rect in the sheet, in sprite pixels.
+    position = Vector2.zero();
+    size = Vector2.zero();
+
+    static #loads = new Map();
+
+    start() {
+        const key = `${this.path}@${this.position.x},${this.position.y},${this.size.x},${this.size.y}`;
+        if (!SheetSprite.#loads.has(key)) {
+            SheetSprite.#loads.set(key, (async () => {
+                const sprites = Sprites.getInstance();
+                const sheet = await sprites.loadSpriteSheet(this.path, this.path);
+                return sprites.defineSprite(sheet, this.position, this.size, key);
+            })());
+        }
+
+        const renderer = this.gameObject.getComponent(SpriteRenderer);
+        SheetSprite.#loads.get(key).then(sprite => {
+            if (!this.gameObject.isDestroyed) renderer?.setSprite(sprite);
+        });
+    }
+}
+
 // Same sheet and slicing as the HUD (gui/Hearts.js), so both share the sprite ids.
 let heartSprites = null;
 function loadHeartSprites() {
@@ -155,6 +182,31 @@ class StairsPrefab extends Prefab {
 }
 
 export const Stairs = new StairsPrefab();
+
+// The end of the temple, behind the last boss: touching it ends the game. A statue chamber
+// (kind "statue") needs one.
+const STATUE_SPRITE = { path: "assets/sprites/leviathan.png", position: new Vector2(30, 11), size: new Vector2(88, 92) };
+const STATUE_WIDTH = 2 * TILE_WIDTH;
+
+class StatuePrefab extends Prefab {
+    constructor() {
+        super("Statue", SpriteRenderer, SheetSprite, Collider, Interactable);
+        const { size } = STATUE_SPRITE;
+        this.transform.scale.set(STATUE_WIDTH, Math.round(STATUE_WIDTH * size.y / size.x));
+        this.getComponent(SpriteRenderer).imageSmoothing = false;
+        Object.assign(this.getComponent(SheetSprite), {
+            path: STATUE_SPRITE.path,
+            position: STATUE_SPRITE.position,
+            size: STATUE_SPRITE.size,
+        });
+
+        const interactable = this.getComponent(Interactable);
+        interactable.displayName = "Tocar";
+        interactable.onInteract = () => DungeonManager.instance?.endGame();
+    }
+}
+
+export const Statue = new StatuePrefab();
 
 // ---- Obstacles ------------------------------------------------------------------------
 

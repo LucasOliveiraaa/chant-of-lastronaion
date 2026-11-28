@@ -10,6 +10,7 @@ import { Hearts } from "./game/scripts/gui/Hearts.js";
 import { Minimap } from "./game/scripts/gui/Minimap.js";
 import { WeaponSlot } from "./game/scripts/gui/WeaponSlot.js";
 import { ItemSelection } from "./game/scripts/gui/ItemSelection.js";
+import { EndScreen } from "./game/scripts/gui/EndScreen.js";
 import Collider from "./engine/physics/Collider.js";
 import { DEBUG_VIEW } from "./game/scripts/Config.js";
 
@@ -25,6 +26,8 @@ async function main() {
     GameObject.instantiate(Minimap);
     GameObject.instantiate(WeaponSlot);
     GameObject.instantiate(ItemSelection);
+    // Last, so it covers the rest of the HUD.
+    GameObject.instantiate(EndScreen);
     GameObject.instantiate(Camera);
     GameObject.instantiate(Player);
     GameObject.instantiate(Dungeon);

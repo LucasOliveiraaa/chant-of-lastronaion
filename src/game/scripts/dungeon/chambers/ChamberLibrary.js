@@ -1,7 +1,14 @@
 import ChamberBlueprint from "./ChamberBlueprint.js";
-import { Stairs } from "../spawns/Spawns.js";
+import { Stairs, Statue } from "../spawns/Spawns.js";
 
 export const EXIT_KIND = "exit";
+export const STATUE_KIND = "statue";
+
+// Rooms placed only right behind a boss, as dead ends: what each must contain.
+const EXIT_KINDS = Object.freeze({
+    [EXIT_KIND]: { prefab: Stairs, what: "stairs" },
+    [STATUE_KIND]: { prefab: Statue, what: "statue" },
+});
 
 // Turns authored chamber properties into the directional room variants consumed by Dung.
 export default class ChamberLibrary {
@@ -28,6 +35,25 @@ export default class ChamberLibrary {
         return this.#floorRooms.get(floor);
     }
 
+    /**
+     * What Dung generates a floor from. Behind the boss, every floor but the last gets a
+     * `boss.exit` room (the stairs up) and the last floor a `boss.finalExit` room (the
+     * statue). Both kinds only ever appear there: the one that isn't this floor's is left
+     * out of the floor's rooms, and Dung never places the other anywhere but behind a boss.
+     * @returns {{ rooms: Map<number, object>, config: import("../generation/Dung").DungeonConfig }}
+     */
+    floorPlan(floor, config, floorCount) {
+        if (!config.boss) return { rooms: this.roomsForFloor(floor), config };
+
+        const { finalExit, ...boss } = config.boss;
+        const exit = floor >= floorCount ? finalExit : boss.exit;
+        const exitKinds = [boss.exit, finalExit].filter(Boolean);
+        const rooms = new Map([...this.roomsForFloor(floor)].filter(([, room]) =>
+            !exitKinds.includes(room.kind) || room.kind === exit
+        ));
+        return { rooms, config: { ...config, boss: { ...boss, exit } } };
+    }
+
     startRoomFor(floor) {
         const own = this.starts.filter(blueprint => blueprint.floors?.includes(floor));
         const pool = own.length ? own : this.starts.filter(blueprint => blueprint.floors === null);
@@ -51,7 +77,7 @@ export default class ChamberLibrary {
         const exit = config.boss.exit;
         if (!exit) return;
         if (!blueprints.some(blueprint => blueprint.kind === exit)) {
-            throw new Error(`Floor ${floor} has no exit chamber: add one with kind: "${exit}" ${where}.`);
+            throw new Error(`Floor ${floor} has no chamber to put behind the boss: add one with kind: "${exit}" ${where}.`);
         }
         if (!bosses.some(blueprint => blueprint.doorCount === 2)) {
             throw new Error(`Floor ${floor} needs a boss chamber with two exits, one in and one to the exit chamber.`);
@@ -82,12 +108,13 @@ export default class ChamberLibrary {
             return blueprint;
         });
 
-        if (template.kind === EXIT_KIND) {
+        const exitKind = EXIT_KINDS[template.kind];
+        if (exitKind) {
             if (added.some(blueprint => blueprint.doorCount !== 1)) {
-                throw new Error(`Chamber "${template.name}": an exit chamber has exactly one door (doorVariants: "dead ends").`);
+                throw new Error(`Chamber "${template.name}": a "${template.kind}" chamber has exactly one door (doorVariants: "dead ends").`);
             }
-            if (!added[0].spawns.some(point => point.trigger === "enter" && point.spawn.prefab === Stairs)) {
-                throw new Error(`Chamber "${template.name}": an exit chamber needs a stairs spawn.`);
+            if (!added[0].spawns.some(point => point.trigger === "enter" && point.spawn.prefab === exitKind.prefab)) {
+                throw new Error(`Chamber "${template.name}": a "${template.kind}" chamber needs a ${exitKind.what} spawn.`);
             }
         }
 

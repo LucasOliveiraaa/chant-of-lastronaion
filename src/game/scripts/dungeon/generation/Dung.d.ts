@@ -89,6 +89,11 @@ export type DungeonConfig = {
          * entrance and one extra door, which leads to a dead-end room of this kind.
          */
         exit?: string;
+        /**
+         * Not read by Dung: the kind behind the boss on the last floor, in place of `exit`
+         * (ChamberLibrary.floorPlan swaps it in).
+         */
+        finalExit?: string;
     };
 
     layout?: {

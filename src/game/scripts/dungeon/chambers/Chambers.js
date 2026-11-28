@@ -3,7 +3,7 @@ import { FLOOR_COUNT } from "../../Config.js";
 import { WALL_STYLES } from "../RoomVisuals.js";
 import {
     Zombie, Skeleton, Ogre, Ghost, SkeletonKing,
-    Heart, HalfHeart, Chest, Pillar, HalfWall, Stairs,
+    Heart, HalfHeart, Chest, Pillar, HalfWall, Stairs, Statue,
 } from "../spawns/Spawns.js";
 
 // Each definition describes one fixed 15x9 room. Walls, floor, and door openings are
@@ -94,7 +94,8 @@ CHAMBERS.add({
     ],
 });
 
-// Every floor's boss but the last's. Two doors: one in, and one to the stairs up.
+// Every floor's boss but the last's. A boss chamber has two doors: one in, and one to the
+// room behind it (the stairs up, or the statue on the last floor).
 CHAMBERS.add({
     name: "boss",
     kind: "boss",
@@ -112,7 +113,7 @@ CHAMBERS.add({
 CHAMBERS.add({
     name: "final boss",
     kind: "boss",
-    doorVariants: "dead ends",
+    doorVariants: "two doors",
     floors: [FLOOR_COUNT],
     wallStyle: WALL_STYLES.CRACKED_BRICKS,
     spawns: [
@@ -122,6 +123,7 @@ CHAMBERS.add({
     ],
 });
 
+// Right behind the boss on every floor but the last, and nowhere else.
 CHAMBERS.add({
     name: "exit",
     kind: "exit",
@@ -131,6 +133,17 @@ CHAMBERS.add({
         { type: Stairs, x: 7, y: 4 },
         { type: HalfHeart, x: 4.5, y: 4 },
         { type: HalfHeart, x: 9.5, y: 4 },
+    ],
+});
+
+// Right behind the boss on the last floor, and nowhere else. Touching the statue ends the game.
+CHAMBERS.add({
+    name: "statue",
+    kind: "statue",
+    doorVariants: "dead ends",
+    wallStyle: WALL_STYLES.BRICKS,
+    spawns: [
+        { type: Statue, x: 7, y: 4 },
     ],
 });
 
