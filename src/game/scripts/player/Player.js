@@ -19,7 +19,7 @@ export class PlayerPrefab extends Prefab {
         this.tag = "player";
 
         this.transform.position.set(100, 100);
-        this.transform.scale.set(45, 45);
+        this.transform.scale.set(32, 32);
 
         const spriteRenderer = this.getComponent(SpriteRenderer);
         spriteRenderer.sortingLayer = SortingLayer.FOREGROUND;
@@ -32,7 +32,7 @@ export class PlayerPrefab extends Prefab {
         const collider = this.getComponent(Collider);
         collider.type = Collider.CIRCLE;
         collider.radius = 8;
-        collider.offset = new Vector2(0, 15);
+        collider.offset = new Vector2(0, 8);
 
         this.getComponent(PlayerWeapon).weapon = Guitar;
     }

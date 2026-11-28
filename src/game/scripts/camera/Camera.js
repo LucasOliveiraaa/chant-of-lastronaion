@@ -4,7 +4,7 @@ import CameraController from "./CameraController.js";
 
 export class CameraPrefab extends Prefab {
     constructor() {
-        // CameraController requires the engine's Camera and CameraFollow.
+        // CameraController requires the engine's Camera.
         super("Camera", CameraController);
 
         this.getComponent(EngineCamera).backgroundColor = "#000000";

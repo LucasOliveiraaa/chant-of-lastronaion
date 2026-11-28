@@ -1,6 +1,7 @@
 import Vector2 from "../../../../engine/math/Vector2.js";
-import { isWalkable } from "../../dungeon/tiles/Tiles.js";
+import Collider from "../../../../engine/physics/Collider.js";
 import { TILE_WIDTH } from "../../Config.js";
+import { isWallTile } from "../../dungeon/chambers/ChamberManager.js";
 
 // Navigation cells per tile side.
 export const NAV_SUBDIVISION = 4;
@@ -53,21 +54,41 @@ export default class NavGrid {
         this._search = 0;
         this._heap = new MinHeap();
 
-        this.#markTiles(chamber);
+        this.#markWalls(chamber);
+        this.#markSpawnedObstacles(chamber);
         this.#computeClearance();
     }
 
-    // The chamber's tile layer starts at the grid's origin, one tile = sub x sub cells.
-    #markTiles(chamber) {
-        const sub = NAV_SUBDIVISION;
+    #markWalls(chamber) {
+        this.walkable.fill(1);
+        for (let y = 0; y < this.height; y++) {
+            for (let x = 0; x < this.width; x++) {
+                // The wall ring, doors included (enemies stay in their chamber).
+                const tileX = Math.floor(x / NAV_SUBDIVISION);
+                const tileY = Math.floor(y / NAV_SUBDIVISION);
+                if (isWallTile(tileX, tileY)) this.walkable[this.index(x, y)] = 0;
+            }
+        }
+    }
 
-        for (const { x, y, value: tileId } of chamber.blueprint.tiles.entries()) {
-            if (!isWalkable(tileId)) continue;
+    #markSpawnedObstacles(chamber) {
+        for (const obstacle of chamber.obstaclesAlive ?? []) {
+            const collider = obstacle.getComponent(Collider);
+            if (!collider) continue;
 
-            const gx = x * sub, gy = y * sub;
-            for (let dy = 0; dy < sub; dy++) {
-                for (let dx = 0; dx < sub; dx++) {
-                    this.walkable[this.index(gx + dx, gy + dy)] = 1;
+            const bounds = collider.getBounds(obstacle);
+            const minX = Math.max(0, Math.floor((bounds.min.x - this.originX) / this.cellSize));
+            const minY = Math.max(0, Math.floor((bounds.min.y - this.originY) / this.cellSize));
+            const maxX = Math.min(this.width - 1, Math.floor((bounds.max.x - this.originX) / this.cellSize));
+            const maxY = Math.min(this.height - 1, Math.floor((bounds.max.y - this.originY) / this.cellSize));
+
+            for (let y = minY; y <= maxY; y++) {
+                for (let x = minX; x <= maxX; x++) {
+                    const center = this.cellCenter(x, y);
+                    if (center.x >= bounds.min.x && center.x <= bounds.max.x &&
+                        center.y >= bounds.min.y && center.y <= bounds.max.y) {
+                        this.walkable[this.index(x, y)] = 0;
+                    }
                 }
             }
         }

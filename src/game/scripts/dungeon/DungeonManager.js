@@ -1,61 +1,66 @@
 import Component from "../../../engine/core/Component.js";
 import GameObject from "../../../engine/core/GameObject.js";
+import Time from "../../../engine/core/Time.js";
 import Vector2 from "../../../engine/math/Vector2.js";
 import Rigidbody from "../../../engine/physics/Rigidbody.js";
+import Collider from "../../../engine/physics/Collider.js";
 import ChamberManager from "./chambers/ChamberManager.js";
+import RoomTransition from "./RoomTransition.js";
 import { DIRECTIONS } from "./Directions.js";
 import { generateDungeonWithStats } from "./generation/Dung.js";
-import { TILE_WIDTH, DUNGEON_CONFIG, FLOOR_COUNT } from "../Config.js";
+import {
+    TILE_WIDTH,
+    DUNGEON_CONFIG,
+    FLOOR_COUNT,
+    ROOM_WIDTH,
+    ROOM_HEIGHT,
+    ROOM_TRANSITION_DURATION,
+} from "../Config.js";
 import PlayerState from "../player/PlayerState.js";
 
-// Pixels between the player and the door trigger it arrives next to, so it doesn't walk
-// straight back through.
 const ENTRY_MARGIN = 6;
+const ROOM_PIXEL_WIDTH = ROOM_WIDTH * TILE_WIDTH;
+const ROOM_PIXEL_HEIGHT = ROOM_HEIGHT * TILE_WIDTH;
 
-// Runs the dungeon (see README.md in this folder for the whole pipeline):
-//
-//   #generateFloor() library.roomsForFloor(floor) --Dung--> PlacedRooms, one per cell,
-//                    grouped by instance (on start, and for every new floor)
-//   #enterChamber()  instance -> blueprint + grid origin -> ChamberManager (tiles + spawns)
-//   door contact     TileManager -> requestTransition() -> fixedUpdate() -> #enterChamber()
-//   stair            TileManager -> requestNextFloor() -> fixedUpdate() -> #generateFloor()
-//
-// Floors go from 1 to FLOOR_COUNT (Config.js); each one is a whole new dungeon.
-//
-// The chamber catalog is handed in by the Dungeon prefab (Dungeon.js) rather than imported
-// here: the catalog pulls in every spawnable thing (enemies, items), and those already
-// depend on the DungeonManager, so importing it here would close an import cycle.
-//
-// Only the chamber the player is in exists in the scene. What was used up in a chamber
-// (enemies killed, items picked up) is remembered per instance, so it stays gone.
+/** Runs the generated floor, room contents, clear state, and directional room transitions. */
 export default class DungeonManager extends Component {
-    /** The DungeonManager in the scene, or null. */
     static instance = null;
 
-    /** @type {import("./chambers/ChamberLibrary.js").default | null} Set by the Dungeon prefab. */
+    /** @type {import("./chambers/ChamberLibrary.js").default | null} */
     library = null;
     config = DUNGEON_CONFIG;
     floorCount = FLOOR_COUNT;
-
-    /** The floor the player is on, from 1. 0 before start. */
     floor = 0;
-    /** Dung's result for the current floor. */
     result = null;
-    /** The ChamberManager the player is in. */
     currentChamber = null;
+    transitionDuration = ROOM_TRANSITION_DURATION;
 
-    #cells = new Map(); // "x,y" -> PlacedRoom
-    #consumedSpawns = new Map(); // instance -> Set of spawn point indexes
+    #rooms = new Map();
+    #roomStates = new Map();
     #pending = null;
     #pendingFloor = false;
+    /** @type {RoomTransition | null} */
+    #transition = null;
+    #timeScaleBeforeTransition = 1;
 
-    /** Every chamber cell's room (blueprint, cell, doors), by Dung room id. */
     get rooms() {
         return this.library.rooms;
     }
 
     get isLastFloor() {
         return this.floor >= this.floorCount;
+    }
+
+    get transition() {
+        return this.#transition;
+    }
+
+    get isTransitioning() {
+        return this.#transition !== null;
+    }
+
+    roomState(instance) {
+        return this.#roomStates.get(instance) ?? null;
     }
 
     awake() {
@@ -68,7 +73,6 @@ export default class DungeonManager extends Component {
 
     start() {
         if (!this.library) throw new Error("DungeonManager has no chamber library; instantiate the Dungeon prefab.");
-        // Fail at once, naming the floor, rather than when the player gets there.
         for (let floor = 1; floor <= this.floorCount; floor++) this.library.checkFloor(floor, this.configFor(floor));
 
         this.player = GameObject.findWithTag("player");
@@ -76,11 +80,9 @@ export default class DungeonManager extends Component {
         this.#generateFloor(1);
     }
 
-    // Doors report from the physics step, which runs right before fixedUpdate. Switching here,
-    // before update and lateUpdate, means the camera sees the new chamber on the same frame.
-    // Stairs are pressed during update; waiting for fixedUpdate keeps the stair tile alive
-    // until its own update is over.
     fixedUpdate() {
+        if (this.#transition) return;
+
         if (this.#pendingFloor) {
             this.#pendingFloor = false;
             this.#pending = null;
@@ -89,27 +91,34 @@ export default class DungeonManager extends Component {
         }
 
         if (!this.#pending) return;
-        const { cell, direction } = this.#pending;
+        const { position, direction } = this.#pending;
         this.#pending = null;
 
+        if (!this.currentChamber?.blueprint.doors[direction] ||
+            position.x !== this.currentChamber.position.x || position.y !== this.currentChamber.position.y) return;
         const dir = DIRECTIONS[direction];
-        const target = this.getCell(cell.x + dir.dx, cell.y + dir.dy);
-        // Dung connects every open door, so this only guards against stale or bad requests.
-        if (!target || target.instance === this.currentChamber?.instance) return;
+        const target = this.getRoom(position.x + dir.dx, position.y + dir.dy);
+        if (!target || target.instance === this.currentChamber.instance) return;
 
-        this.#enterChamber(target.instance, { cell: target.position, side: dir.opposite });
+        this.#beginTransition(target, dir.opposite, direction);
     }
 
-    /** Asks to go through the door on `direction` of `cell`. Applied on the next fixedUpdate; extra requests until then are ignored. */
-    requestTransition(cell, direction) {
-        this.#pending ??= { cell, direction };
+    update() {
+        const transition = this.#transition;
+        if (!transition) return;
+        transition.advance(Time.unscaledDeltaTime);
+        this.#placePlayer(transition.playerPosition);
+        if (transition.done) this.#finishTransition();
     }
 
-    /**
-     * Asks to go up to the next floor, a new dungeon. Applied on the next fixedUpdate.
-     * @returns {boolean} false on the last floor, where there's nowhere to go.
-     */
+    requestTransition(position, direction) {
+        if (this.#transition || this.currentChamber?.locked || !DIRECTIONS[direction]) return false;
+        this.#pending ??= { position: position.clone(), direction };
+        return true;
+    }
+
     requestNextFloor() {
+        if (this.#transition) return false;
         if (this.isLastFloor) {
             console.log(`Você já está no último andar (${this.floor}/${this.floorCount}).`);
             return false;
@@ -118,119 +127,161 @@ export default class DungeonManager extends Component {
         return true;
     }
 
-    /** Dung's config for a floor: the top floor has no exit room, there's nowhere to go. */
     configFor(floor) {
         if (floor < this.floorCount || !this.config.boss?.exit) return this.config;
         const { exit, ...boss } = this.config.boss;
         return { ...this.config, boss };
     }
 
-    getCell(x, y) {
-        return this.#cells.get(cellKey(x, y)) ?? null;
+    getRoom(x, y) {
+        return this.#rooms.get(roomKey(x, y)) ?? null;
     }
 
-    getChamberCells(instance) {
-        return this.result.rooms.filter(cell => cell.instance === instance);
+    getRoomByInstance(instance) {
+        return this.result?.rooms.find(room => room.instance === instance) ?? null;
     }
 
-    /**
-     * The blueprint placed as `instance` and the dungeon grid position of its top-left cell.
-     * @returns {{ blueprint: import("./chambers/ChamberBlueprint.js").default, origin: Vector2, cells: object[] }}
-     */
-    getChamber(instance) {
-        const cells = this.getChamberCells(instance);
-        const room = this.rooms.get(cells[0].room);
-        const origin = cells[0].position.subtract(new Vector2(room.cell.dx, room.cell.dy));
-        return { blueprint: room.blueprint, origin, cells };
-    }
-
-    #revealConnectedChambers(chamber) {
+    #revealConnectedRooms(chamber) {
         if (!this.playerState) return;
-
-        for (const cell of chamber.cells) {
-            const room = this.rooms.get(cell.room);
-            if (!room) continue;
-
-            for (const [direction, dir] of Object.entries(DIRECTIONS)) {
-                if (!room.doors[direction]) continue;
-
-                const neighbor = this.getCell(
-                    cell.position.x + dir.dx,
-                    cell.position.y + dir.dy
-                );
-                if (!neighbor || neighbor.instance === chamber.instance) continue;
-
-                if (!this.playerState.visitedChambers.has(neighbor.instance)) {
-                    this.playerState.discoveredChambers.add(neighbor.instance);
-                }
+        for (const [direction, dir] of Object.entries(DIRECTIONS)) {
+            if (!chamber.blueprint.doors[direction]) continue;
+            const neighbor = this.getRoom(chamber.position.x + dir.dx, chamber.position.y + dir.dy);
+            if (!neighbor || neighbor.instance === chamber.instance) continue;
+            if (!this.playerState.visitedChambers.has(neighbor.instance)) {
+                this.playerState.discoveredChambers.add(neighbor.instance);
             }
         }
     }
 
     #generateFloor(floor) {
+        if (this.#transition) this.#finishTransition();
         this.#leaveChamber();
-        this.#cells.clear();
-        this.#consumedSpawns.clear();
+        this.#rooms.clear();
+        this.#roomStates.clear();
 
         this.floor = floor;
-        this.result = generateDungeonWithStats(this.library.roomsForFloor(floor), this.library.startRoomFor(floor), this.configFor(floor));
-        for (const cell of this.result.rooms) {
-            this.#cells.set(cellKey(cell.position.x, cell.position.y), cell);
+        this.result = generateDungeonWithStats(
+            this.library.roomsForFloor(floor),
+            this.library.startRoomFor(floor),
+            this.configFor(floor)
+        );
+        for (const room of this.result.rooms) {
+            this.#rooms.set(roomKey(room.position.x, room.position.y), room);
         }
         console.log(`Andar ${floor}/${this.floorCount}: ${this.result.roomCount} salas.`);
 
-        // Exploration (minimap) is per floor.
         this.playerState ??= this.player?.getComponent(PlayerState) ?? null;
         this.playerState?.resetExploration();
-
-        // Dung places the start room at (0, 0) as instance 0.
-        this.#enterChamber(this.getCell(0, 0).instance, null);
+        this.#enterChamber(this.getRoom(0, 0), null);
     }
 
-    #leaveChamber() {
-        const chamber = this.currentChamber;
+    #leaveChamber(chamber = this.currentChamber) {
         if (!chamber) return;
-
-        // Read before destroying: the chamber's teardown destroys what's left too.
-        this.#consumedSpawns.set(chamber.instance, chamber.collectConsumedSpawns());
-        chamber.gameObject.destroy();
-        this.currentChamber = null;
+        if (!chamber.isDestroyed) {
+            this.#roomStates.set(chamber.instance, chamber.captureState());
+            chamber.gameObject.destroy();
+        }
+        if (this.currentChamber === chamber) this.currentChamber = null;
     }
 
-    #enterChamber(instance, entry) {
+    #enterChamber(room, entry) {
         this.#leaveChamber();
+        const chamber = this.#buildChamber(room);
+        this.#makeCurrent(chamber);
+        this.#placePlayer(this.#arrivalPoint(chamber, entry));
+    }
 
-        const { blueprint, origin, cells } = this.getChamber(instance);
-        const chamberObject = new GameObject(`Chamber ${instance} (${blueprint.name})`, ChamberManager);
+    #beginTransition(room, entrySide, direction) {
+        const from = this.currentChamber;
+        if (from) this.#roomStates.set(from.instance, from.captureState());
+
+        const to = this.#buildChamber(room);
+        this.#makeCurrent(to);
+
+        this.#timeScaleBeforeTransition = Time.timeScale;
+        Time.timeScale = 0;
+        if (this.playerState) this.playerState.controlsLocked = true;
+        this.#stopPlayer();
+
+        const playerFrom = this.player?.transform.worldCenter ?? this.#arrivalPoint(to, entrySide);
+        this.#transition = new RoomTransition({
+            direction,
+            from,
+            to,
+            playerFrom,
+            playerTo: this.#arrivalPoint(to, entrySide),
+            duration: this.transitionDuration,
+        });
+    }
+
+    #finishTransition() {
+        const transition = this.#transition;
+        this.#transition = null;
+        if (transition.from && !transition.from.isDestroyed) transition.from.gameObject.destroy();
+        this.#placePlayer(transition.playerTo);
+        Time.timeScale = this.#timeScaleBeforeTransition;
+        if (this.playerState) this.playerState.controlsLocked = false;
+    }
+
+    #buildChamber(room) {
+        const blueprint = this.rooms.get(room.room)?.blueprint;
+        if (!blueprint) throw new Error(`Room ${room.room} has no chamber definition.`);
+        const chamberObject = new GameObject(`Chamber ${room.instance} (${blueprint.name})`, ChamberManager);
         const chamber = chamberObject.getComponent(ChamberManager);
         chamber.blueprint = blueprint;
-        chamber.origin = origin;
-        chamber.cells = cells;
-        chamber.consumedSpawns = this.#consumedSpawns.get(instance) ?? new Set();
+        chamber.position = room.position.clone();
+        chamber.instance = room.instance;
+        chamber.dungeon = this;
+        chamber.savedState = this.#roomStates.get(room.instance) ?? null;
+        chamber.on("CombatStarted", current => this.notify("CombatStarted", current));
+        chamber.on("ChamberCleared", current => this.notify("ChamberCleared", current));
         chamber.build();
+        return chamber;
+    }
 
+    #makeCurrent(chamber) {
         this.currentChamber = chamber;
         this.playerState ??= this.player?.getComponent(PlayerState) ?? null;
         this.playerState?.enterChamber(chamber);
-        this.#revealConnectedChambers(chamber);
+        this.#revealConnectedRooms(chamber);
+    }
 
+    #arrivalPoint(chamber, entrySide) {
+        if (!entrySide) return chamber.getRoomCenter();
+
+        const collider = this.player?.getComponent(Collider);
+        const half = collider
+            ? collider.isCircle
+                ? new Vector2(collider.radius, collider.radius)
+                : collider.getSize(this.player).divide(2)
+            : this.player?.transform.scale.divide(2) ?? Vector2.zero();
+        const offset = collider?.offset ?? Vector2.zero();
+        // Walls are one tile deep.
+        const depth = TILE_WIDTH;
+        const inset = {
+            up: depth + ENTRY_MARGIN + half.y - offset.y,
+            down: depth + ENTRY_MARGIN + half.y + offset.y,
+            left: depth + ENTRY_MARGIN + half.x - offset.x,
+            right: depth + ENTRY_MARGIN + half.x + offset.x,
+        }[entrySide];
+        return chamber.getEntryPoint(entrySide, inset);
+    }
+
+    #placePlayer(center) {
         if (!this.player) return;
-
         const transform = this.player.transform;
-        const half = transform.scale.divide(2);
-        const center = entry
-            ? chamber.getEntryPoint(entry.cell, entry.side, TILE_WIDTH + Math.max(half.x, half.y) + ENTRY_MARGIN)
-            : chamber.getCellCenter(chamber.cells[0].position);
+        transform.worldPosition = center.subtract(transform.scale.divide(2));
+        this.#stopPlayer();
+    }
 
-        transform.worldPosition = center.subtract(half);
-        const rb = this.player.getComponent(Rigidbody);
-        if (rb) {
-            rb.velocity = Vector2.zero();
-            rb.angularVelocity = 0;
-        }
+    #stopPlayer() {
+        const body = this.player?.getComponent(Rigidbody);
+        if (!body) return;
+        body.velocity = Vector2.zero();
+        body.angularVelocity = 0;
     }
 }
 
-function cellKey(x, y) {
+function roomKey(x, y) {
     return `${x},${y}`;
 }

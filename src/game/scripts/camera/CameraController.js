@@ -1,66 +1,74 @@
 import Component from "../../../engine/core/Component.js";
-import GameObject from "../../../engine/core/GameObject.js";
 import World from "../../../engine/core/World.js";
+import Vector2 from "../../../engine/math/Vector2.js";
 import Camera from "../../../engine/rendering/Camera.js";
-import CameraFollow from "../../../engine/rendering/CameraFollow.js";
 import DungeonManager from "../dungeon/DungeonManager.js";
+import { lerp } from "../dungeon/RoomTransition.js";
 import { TILE_WIDTH, ROOM_WIDTH, ROOM_HEIGHT } from "../Config.js";
 
-// Extra zoom-out for chambers at least 2x2 rooms.
-const LARGE_CHAMBER_ZOOM_OUT = 1.35;
-
+// Keeps the camera centered on the current room. It only moves while a room transition runs.
 export default class CameraController extends Component {
-    static requiredComponents = [Camera, CameraFollow];
+    static requiredComponents = [Camera];
 
-    #chamber = null;
-    #zoomOut = 1;
+    #room = null;
+    #slide = null; // { transition, fromCenter, toCenter }
 
     start() {
         this.camera = this.gameObject.getComponent(Camera);
-        this.follow = this.gameObject.getComponent(CameraFollow);
-        this.follow.target = GameObject.findWithTag("player")?.transform ?? null;
-        this.follow.damping = 0;
         this.#refresh();
     }
 
     update() {
+        if (DungeonManager.instance?.transition || this.#slide) return;
         this.#refresh();
     }
 
-    #refresh() {
-        const chamber = DungeonManager.instance?.currentChamber ?? null;
-        this.follow.bounds = chamber?.bounds ?? null;
+    // After CameraFollow's lateUpdate (it's added first), so the slide has the last word.
+    lateUpdate() {
+        const transition = DungeonManager.instance?.transition ?? null;
 
-        if (chamber !== this.#chamber) {
-            this.#chamber = chamber;
-            this.#zoomOut = zoomOutFor(chamber);
-            this.camera.zoom = baseZoom() / this.#zoomOut;
-            this.follow.snap();
+        if (transition) {
+            if (this.#slide?.transition !== transition) this.#beginSlide(transition);
+            this.#applySlide(transition.eased);
             return;
         }
 
-        this.camera.zoom = baseZoom() / this.#zoomOut;
-    }
-}
-
-function zoomOutFor(chamber) {
-    const dungeon = DungeonManager.instance;
-    if (!chamber || !dungeon) return 1;
-
-    const cells = dungeon.getChamberCells(chamber.instance);
-    if (!cells?.length) return 1;
-
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const cell of cells) {
-        minX = Math.min(minX, cell.position.x);
-        minY = Math.min(minY, cell.position.y);
-        maxX = Math.max(maxX, cell.position.x);
-        maxY = Math.max(maxY, cell.position.y);
+        if (this.#slide) {
+            const center = this.#slide.toCenter;
+            this.#slide = null;
+            this.#room = DungeonManager.instance?.currentChamber ?? null;
+            this.camera.zoom = baseZoom();
+            this.#setCenter(center);
+        }
     }
 
-    const spanX = maxX - minX + 1;
-    const spanY = maxY - minY + 1;
-    return spanX >= 2 && spanY >= 2 ? LARGE_CHAMBER_ZOOM_OUT : 1;
+    #beginSlide(transition) {
+        this.#slide = {
+            transition,
+            fromCenter: this.gameObject.transform.worldCenter,
+            toCenter: transition.to.getRoomCenter(),
+        };
+    }
+
+    #applySlide(t) {
+        const { fromCenter, toCenter } = this.#slide;
+        const center = lerp(fromCenter, toCenter, t);
+        this.#setCenter(center);
+    }
+
+    #refresh() {
+        const room = DungeonManager.instance?.currentChamber ?? null;
+        if (room !== this.#room) {
+            this.#room = room;
+            this.camera.zoom = baseZoom();
+            if (room) this.#setCenter(room.getRoomCenter());
+        }
+    }
+
+    #setCenter(center) {
+        const transform = this.gameObject.transform;
+        transform.worldPosition = new Vector2(center.x - transform.scale.x / 2, center.y - transform.scale.y / 2);
+    }
 }
 
 function baseZoom() {
@@ -70,5 +78,5 @@ function baseZoom() {
 function fitZoom() {
     const { canvas } = World.getInstance();
     if (!canvas) return 1;
-    return Math.max(canvas.width / (ROOM_WIDTH * TILE_WIDTH), canvas.height / (ROOM_HEIGHT * TILE_WIDTH));
+    return Math.min(canvas.width / (ROOM_WIDTH * TILE_WIDTH), canvas.height / (ROOM_HEIGHT * TILE_WIDTH));
 }

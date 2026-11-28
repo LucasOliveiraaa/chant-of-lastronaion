@@ -9,6 +9,9 @@ import Enemy from "../../enemy/Enemy.js";
 import EnemyState from "../../enemy/EnemyState.js";
 import Interactable from "../../items/Interactable.js";
 import { HeartPrefab } from "../../items/Heart.js";
+import DungeonManager from "../DungeonManager.js";
+import { TILE_WIDTH } from "../../Config.js";
+import Renderer from "../../../../engine/rendering/Renderer.js";
 
 // The spawn registry: everything a chamber's spawn layer can place, the counterpart of the
 // tile registry (tiles/Tiles.js) for the second layer.
@@ -38,7 +41,7 @@ import { HeartPrefab } from "../../items/Heart.js";
  *     ({ create: SpawnDefinition["create"] } | { prefab: Prefab })} SpawnOptions
  */
 
-export const SpawnCategory = Object.freeze({ ENEMY: "enemy", ITEM: "item" });
+export const SpawnCategory = Object.freeze({ ENEMY: "enemy", ITEM: "item", OBSTACLE: "obstacle" });
 
 /** @type {Record<SpawnId, SpawnDefinition>} */
 export const Spawn = {};
@@ -150,8 +153,39 @@ function spawnHeart(type, center) {
 
 function makeEnemyPrefab() {
     const prefab = new Prefab("Enemy", SolidRenderer, Collider, Enemy);
-    prefab.transform.scale.set(50, 50);
+    prefab.transform.scale.set(32, 32);
     return prefab;
+}
+
+function spawnPillar(center) {
+    const pillar = placeCentered(new GameObject("Pillar", SolidRenderer, Collider), center, TILE_WIDTH - 4);
+    pillar.getComponent(SolidRenderer).color = "#6E5A48";
+    return pillar;
+}
+
+class HalfWallRenderer extends Renderer {
+    render(graphics) {
+        const { scale } = this.gameObject.transform;
+        graphics.fillRect(0, 0, scale.x, scale.y / 2, "#6E5A48");
+    }
+}
+
+function spawnHalfWall(center) {
+    const wall = placeCentered(new GameObject("Half Wall", HalfWallRenderer, Collider), center, TILE_WIDTH);
+    const collider = wall.getComponent(Collider);
+    collider.size.set(TILE_WIDTH, TILE_WIDTH / 2);
+    collider.offset.y = -TILE_WIDTH / 4;
+    return wall;
+}
+
+function spawnStairs(center) {
+    const stairs = placeCentered(new GameObject("Stairs", SolidRenderer, Interactable), center, TILE_WIDTH);
+    stairs.getComponent(SolidRenderer).color = "#8FB3D9";
+
+    const interactable = stairs.getComponent(Interactable);
+    interactable.displayName = "Escada";
+    interactable.onInteract = () => DungeonManager.instance?.requestNextFloor();
+    return stairs;
 }
 
 // ---- Registry -----------------------------------------------------------------------
@@ -186,5 +220,23 @@ export const SpawnIds = Object.freeze({
             };
             return chest;
         },
+    }),
+
+    PILLAR: addSpawn({
+        name: "pillar",
+        category: SpawnCategory.OBSTACLE,
+        create: spawnPillar,
+    }),
+
+    HALF_WALL: addSpawn({
+        name: "half wall",
+        category: SpawnCategory.OBSTACLE,
+        create: spawnHalfWall,
+    }),
+
+    STAIRS: addSpawn({
+        name: "stairs",
+        category: SpawnCategory.ITEM,
+        create: spawnStairs,
     }),
 });

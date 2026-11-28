@@ -5,6 +5,7 @@ import Animator from "../../../engine/animation/Animator.js";
 import Input from "../../../engine/input/Input.js";
 import Vector2 from "../../../engine/math/Vector2.js";
 import Rigidbody from "../../../engine/physics/Rigidbody.js";
+import PlayerState from "./PlayerState.js";
 
 export const SPEED = 200;
 
@@ -44,6 +45,7 @@ export default class PlayerMovement extends Component {
 
         this.anim = this.gameObject.getComponent(Animator);
         this.rb = this.gameObject.getComponent(Rigidbody);
+        this.playerState = this.gameObject.getComponent(PlayerState);
 
         this.anim.setAnimation("idle");
 
@@ -58,6 +60,12 @@ export default class PlayerMovement extends Component {
     }
 
     update() {
+        if (this.playerState?.controlsLocked) {
+            this.rb.velocity = Vector2.zero();
+            this.anim.setAnimation("idle");
+            return;
+        }
+
         const horizontal = Input.getAxis("Horizontal");
         const vertical = Input.getAxis("Vertical");
         const dir = new Vector2(horizontal, vertical).normalize();

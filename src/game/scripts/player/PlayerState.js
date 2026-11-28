@@ -28,6 +28,10 @@ export default class PlayerState extends Component {
     visitedChambers = new Set();
     discoveredChambers = new Set();
 
+    // ---- Control -------------------------------------------------------------
+    // While true the player can't move, attack or interact (set during room transitions).
+    controlsLocked = false;
+
     get isDead() {
         return this.health <= 0;
     }

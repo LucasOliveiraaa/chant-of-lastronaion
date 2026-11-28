@@ -23,3 +23,6 @@ export default class CameraFollow extends Component {
     /** Jumps to the target right away, e.g. after a teleport. Also called on start. */
     snap(): void;
 }
+
+/** Keeps [center - half, center + half] inside [min, max], or centers it when it doesn't fit. */
+export function clampView(center: number, half: number, min: number, max: number): number;

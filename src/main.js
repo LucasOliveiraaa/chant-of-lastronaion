@@ -29,11 +29,6 @@ async function main() {
     GameObject.instantiate(Player);
     GameObject.instantiate(Dungeon);
 
-    Projectile.spawn(EnemyProjectile, new Vector2(305, 285), {
-        damage: 1,
-        direction: Vector2.left(),
-    });
-
     // Enemies and items come from each chamber's spawn layer (dungeon/chambers/Chambers.js).
 
     const world = World.getInstance();

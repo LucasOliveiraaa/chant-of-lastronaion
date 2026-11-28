@@ -1,18 +1,12 @@
 import type Vector2 from "../../../../engine/math/Vector2.js";
 
 export type RoomId = number;
-export type DirName = "top" | "right" | "bottom" | "left";
+export type DirName = "up" | "right" | "down" | "left";
 
-/**
- * One dungeon cell, the unit Dung places. A chamber spanning several cells is made of several
- * rooms linked through `connections`. Extra fields (e.g. the game's chamber blueprint) are
- * ignored by Dung and come back untouched in the room dictionary.
- */
+/** One single-room chamber that Dung can place at a grid position. */
 export type Room = {
     id: RoomId;
     doors: Record<DirName, boolean>;
-    /** Neighboring room of the same chamber on each side (multi-cell chambers), or null. */
-    connections: Record<DirName, RoomId | null>;
     /** Base weight, defaults to 1. */
     weight?: number;
     /** "normal" (default), "boss", "start" or any custom kind. */
@@ -28,7 +22,7 @@ export type Room = {
 export type PlacedRoom = {
     room: RoomId;
     position: Vector2;
-    /** Cells of the same room share the instance. */
+    /** Unique identity of this placed room. */
     instance: number;
     /** Real distance in rooms from the start room. */
     distance: number;
@@ -44,10 +38,8 @@ export type KindRule = {
 };
 
 export type WeightContext = {
-    /** Anchor cell of the candidate (multi-cell rooms are tried from each cell). */
+    /** Room definition being considered. */
     room: RoomId;
-    /** Every cell of the candidate room, use this to identify it. */
-    cells: RoomId[];
     kind: string;
     x: number;
     y: number;

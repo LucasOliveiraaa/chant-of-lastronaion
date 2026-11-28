@@ -62,7 +62,7 @@ export default class CameraFollow extends Component {
 }
 
 // Keeps [center - half, center + half] inside [min, max], or centers it when it doesn't fit.
-function clampView(center, half, min, max) {
+export function clampView(center, half, min, max) {
     if (max - min <= half * 2) return (min + max) / 2;
     return Math.min(max - half, Math.max(min + half, center));
 }

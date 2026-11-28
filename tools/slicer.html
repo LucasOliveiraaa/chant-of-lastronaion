@@ -81,6 +81,72 @@ button:hover { background: #2855bd; }
 
 #sliceButton { grid-column: 1 / -1; padding: 12px; }
 
+.scissors-controls {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 12px;
+}
+
+.scissors-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.scissors-header h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.scissor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid #e1e4e8;
+    border-radius: 8px;
+    background: #f8f9fb;
+}
+
+.scissor-geometry,
+.scissor-grid-options {
+    display: grid;
+    gap: 12px;
+}
+
+.scissor-geometry {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.scissor-grid-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#scissorList {
+    display: grid;
+    gap: 12px;
+}
+
+.scissor-header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.scissor-header h3 {
+    margin: 0;
+    font-size: 14px;
+}
+
+.scissor-error {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: #b42318;
+    font-size: 12px;
+}
+
 /* ZOOM */
 
 .zoom-controls {
@@ -139,6 +205,8 @@ button:hover { background: #2855bd; }
 @media (max-width: 600px) {
     body { padding: 20px 12px; }
     .controls { grid-template-columns: repeat(2, 1fr); padding: 16px; gap: 15px; }
+    .scissor-geometry,
+    .scissor-grid-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .zoom-controls { flex-wrap: wrap; }
 }
 </style>
@@ -152,12 +220,13 @@ button:hover { background: #2855bd; }
 
     <input type="file" id="spriteFile" accept="image/*">
 
-    <label for="rows">Rows <input type="number" id="rows" value="1" min="1"></label>
-    <label for="cols">Columns <input type="number" id="cols" value="1" min="1"></label>
-    <label for="gapX">Gap X <input type="number" id="gapX" value="0" min="0"></label>
-    <label for="gapY">Gap Y <input type="number" id="gapY" value="0" min="0"></label>
-    <label for="marginX">Margin X <input type="number" id="marginX" value="0" min="0"></label>
-    <label for="marginY">Margin Y <input type="number" id="marginY" value="0" min="0"></label>
+    <div class="scissors-controls">
+        <div class="scissors-header">
+            <h2>Scissors</h2>
+            <button type="button" id="addScissor">Add scissor</button>
+        </div>
+        <div id="scissorList"></div>
+    </div>
 
     <div class="zoom-controls">
         <button type="button" id="zoomOut">−</button>
@@ -194,9 +263,11 @@ const zoomSlider = document.getElementById("zoomSlider");
 const zoomValue = document.getElementById("zoomValue");
 
 const canvasContainer = document.getElementById("canvasContainer");
+const scissorList = document.getElementById("scissorList");
 
 let spriteImage = new Image();
 let zoom = 100;
+let nextScissorNumber = 1;
 
 
 // CARREGAR IMAGEM
@@ -219,6 +290,12 @@ fileInput.addEventListener("change", event => {
         imageCanvas.height = img.naturalHeight;
 
         URL.revokeObjectURL(url);
+
+        if (scissorList.children.length === 1) {
+            const scissor = scissorList.firstElementChild;
+            scissor.querySelector('[data-field="width"]').value = img.naturalWidth;
+            scissor.querySelector('[data-field="height"]').value = img.naturalHeight;
+        }
 
         drawImage();
         updateZoom(); // redimensiona o grid e o redesenha
@@ -307,81 +384,162 @@ function drawGrid() {
 
     gridCtx.clearRect(0, 0, gridCanvas.width, gridCanvas.height);
 
-    const rows = Number(document.getElementById("rows").value);
-    const cols = Number(document.getElementById("cols").value);
-
-    const gapX = Number(document.getElementById("gapX").value);
-    const gapY = Number(document.getElementById("gapY").value);
-
-    const marginX = Number(document.getElementById("marginX").value);
-    const marginY = Number(document.getElementById("marginY").value);
-
-    if (
-        !Number.isInteger(rows) || rows < 1 ||
-        !Number.isInteger(cols) || cols < 1 ||
-        ![gapX, gapY, marginX, marginY].every(
-            value => Number.isFinite(value) && value >= 0
-        )
-    ) {
-        return;
-    }
-
-    const spriteWidth =
-        (imageCanvas.width - 2 * marginX - (cols - 1) * gapX) / cols;
-
-    const spriteHeight =
-        (imageCanvas.height - 2 * marginY - (rows - 1) * gapY) / rows;
-
-    if (spriteWidth <= 0 || spriteHeight <= 0) return;
-
     const scale = zoom / 100;
-
-    gridCtx.strokeStyle = "#00ff00";
-    gridCtx.lineWidth = 2;
 
     gridCtx.font = "bold 16px Arial";
     gridCtx.textBaseline = "top";
     gridCtx.textAlign = "left";
 
-    let spriteNumber = 0;
+    for (const scissor of scissorList.children) {
+        const x = Number(scissor.querySelector('[data-field="x"]').value);
+        const y = Number(scissor.querySelector('[data-field="y"]').value);
+        const width = Number(scissor.querySelector('[data-field="width"]').value);
+        const height = Number(scissor.querySelector('[data-field="height"]').value);
+        const rows = Number(scissor.querySelector('[data-field="rows"]').value);
+        const cols = Number(scissor.querySelector('[data-field="cols"]').value);
+        const gapX = Number(scissor.querySelector('[data-field="gapX"]').value);
+        const gapY = Number(scissor.querySelector('[data-field="gapY"]').value);
+        const marginX = Number(scissor.querySelector('[data-field="marginX"]').value);
+        const marginY = Number(scissor.querySelector('[data-field="marginY"]').value);
+        const error = scissor.querySelector(".scissor-error");
 
-    for (let row = 0; row < rows; row++) {
-
-        for (let col = 0; col < cols; col++) {
-
-            // Coordenadas da imagem -> coordenadas da tela
-            const x = (marginX + col * (spriteWidth + gapX)) * scale;
-            const y = (marginY + row * (spriteHeight + gapY)) * scale;
-
-            const width = spriteWidth * scale;
-            const height = spriteHeight * scale;
-
-            gridCtx.strokeRect(x, y, width, height);
-
-            // NÚMERO
-
-            const text = String(spriteNumber);
-            const textX = x + 3;
-            const textY = y + 3;
-
-            gridCtx.fillStyle = "black";
-            gridCtx.fillRect(
-                textX - 2,
-                textY - 2,
-                gridCtx.measureText(text).width + 6,
-                20
-            );
-
-            gridCtx.fillStyle = "white";
-            gridCtx.fillText(text, textX, textY);
-
-            spriteNumber++;
-
+        if (
+            ![x, y, width, height].every(Number.isInteger) ||
+            x < 0 || y < 0 || width < 1 || height < 1 ||
+            x + width > imageCanvas.width || y + height > imageCanvas.height
+        ) {
+            error.textContent = "Position and size must fit inside the image.";
+            continue;
         }
 
+        if (
+            !Number.isInteger(rows) || rows < 1 ||
+            !Number.isInteger(cols) || cols < 1 ||
+            ![gapX, gapY, marginX, marginY].every(
+                value => Number.isFinite(value) && value >= 0
+            )
+        ) {
+            error.textContent = "Enter valid rows, columns, gaps, and margins.";
+            continue;
+        }
+
+        error.textContent = "";
+
+        const spriteWidth =
+            (width - 2 * marginX - (cols - 1) * gapX) / cols;
+
+        const spriteHeight =
+            (height - 2 * marginY - (rows - 1) * gapY) / rows;
+
+        if (spriteWidth <= 0 || spriteHeight <= 0) {
+            error.textContent = "Grid spacing leaves no room for cells.";
+            continue;
+        }
+
+        gridCtx.save();
+        gridCtx.beginPath();
+        gridCtx.rect(x * scale, y * scale, width * scale, height * scale);
+        gridCtx.clip();
+
+        gridCtx.setLineDash([6, 4]);
+        gridCtx.strokeStyle = "#ff7a00";
+        gridCtx.lineWidth = 2;
+        gridCtx.strokeRect(x * scale, y * scale, width * scale, height * scale);
+
+        gridCtx.setLineDash([]);
+        gridCtx.strokeStyle = "#00ff00";
+        gridCtx.lineWidth = 2;
+
+        let spriteNumber = 0;
+
+        for (let row = 0; row < rows; row++) {
+            for (let col = 0; col < cols; col++) {
+                // Coordenadas locais da tesoura -> coordenadas da tela
+                const cellX = (x + marginX + col * (spriteWidth + gapX)) * scale;
+                const cellY = (y + marginY + row * (spriteHeight + gapY)) * scale;
+
+                const cellWidth = spriteWidth * scale;
+                const cellHeight = spriteHeight * scale;
+
+                gridCtx.strokeRect(cellX, cellY, cellWidth, cellHeight);
+
+                const text = String(spriteNumber);
+                const textX = cellX + 3;
+                const textY = cellY + 3;
+
+                gridCtx.fillStyle = "black";
+                gridCtx.fillRect(
+                    textX - 2,
+                    textY - 2,
+                    gridCtx.measureText(text).width + 6,
+                    20
+                );
+
+                gridCtx.fillStyle = "white";
+                gridCtx.fillText(text, textX, textY);
+
+                spriteNumber++;
+            }
+        }
+
+        gridCtx.restore();
     }
 
 }
+
+
+function addScissor(x = 0, y = 0, width = imageCanvas.width, height = imageCanvas.height) {
+    const number = nextScissorNumber++;
+    const scissor = document.createElement("section");
+    scissor.className = "scissor";
+    scissor.innerHTML = `
+        <div class="scissor-header">
+            <h3>Scissor ${number}</h3>
+            <button type="button" class="remove-scissor">Remove</button>
+        </div>
+        <div class="scissor-geometry">
+            <label>X <input type="number" data-field="x" min="0" step="1" value="${x}"></label>
+            <label>Y <input type="number" data-field="y" min="0" step="1" value="${y}"></label>
+            <label>W <input type="number" data-field="width" min="1" step="1" value="${width}"></label>
+            <label>H <input type="number" data-field="height" min="1" step="1" value="${height}"></label>
+        </div>
+        <div class="scissor-grid-options">
+            <label>Rows <input type="number" data-field="rows" min="1" step="1" value="1"></label>
+            <label>Columns <input type="number" data-field="cols" min="1" step="1" value="1"></label>
+            <label>Gap X <input type="number" data-field="gapX" min="0" step="1" value="0"></label>
+            <label>Gap Y <input type="number" data-field="gapY" min="0" step="1" value="0"></label>
+            <label>Margin X <input type="number" data-field="marginX" min="0" step="1" value="0"></label>
+            <label>Margin Y <input type="number" data-field="marginY" min="0" step="1" value="0"></label>
+        </div>
+        <p class="scissor-error" aria-live="polite"></p>
+    `;
+
+    scissor.querySelectorAll('input[type="number"]').forEach(input => {
+        input.addEventListener("input", slice);
+    });
+
+    scissor.querySelector(".remove-scissor").addEventListener("click", () => {
+        scissor.remove();
+        updateScissorButtons();
+        slice();
+    });
+
+    scissorList.appendChild(scissor);
+    updateScissorButtons();
+    slice();
+}
+
+
+function updateScissorButtons() {
+    const scissors = scissorList.querySelectorAll(".scissor");
+    scissors.forEach(scissor => {
+        scissor.querySelector(".remove-scissor").disabled = scissors.length === 1;
+    });
+}
+
+
+document.getElementById("addScissor").addEventListener("click", () => addScissor());
+addScissor(0, 0, 0, 0);
 
 
 // SLICE

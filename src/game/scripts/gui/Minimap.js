@@ -6,10 +6,10 @@ import UIElement from "../../../engine/ui/UIElement.js";
 import DungeonManager from "../dungeon/DungeonManager.js";
 import PlayerState from "../player/PlayerState.js";
 import { chamberState, drawPixelChamber } from "./Chamber.js";
+import { ROOM_HEIGHT } from "../Config.js";
 
 export const PIXEL = 3;
-const ROOM_CHUNKS = 9;
-const ROOM_PX = ROOM_CHUNKS * PIXEL;
+const ROOM_PX = ROOM_HEIGHT * PIXEL;
 
 const PANEL_WIDTH = 54 * PIXEL;
 const PANEL_HEIGHT = 54 * PIXEL;
@@ -53,27 +53,17 @@ class MinimapElement extends UIElement {
         const playerState = this.state?.playerState;
         if (!dungeon?.result || !playerState?.currentChamber) return;
 
-        const currentCells = dungeon.getChamberCells(playerState.currentChamber.instance);
-        if (!currentCells.length) return;
-
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        for (const cell of currentCells) {
-            minX = Math.min(minX, cell.position.x);
-            minY = Math.min(minY, cell.position.y);
-            maxX = Math.max(maxX, cell.position.x);
-            maxY = Math.max(maxY, cell.position.y);
-        }
-
-        const centerGridX = (minX + maxX + 1) / 2;
-        const centerGridY = (minY + maxY + 1) / 2;
-        const originX = Math.round(x + w / 2 - centerGridX * ROOM_PX);
-        const originY = Math.round(y + h / 2 - centerGridY * ROOM_PX);
+        const currentRoom = dungeon.getRoomByInstance(playerState.currentChamber.instance);
+        if (!currentRoom) return;
+        const originX = Math.round(x + w / 2 - (currentRoom.position.x + 0.5) * ROOM_PX);
+        const originY = Math.round(y + h / 2 - (currentRoom.position.y + 0.5) * ROOM_PX);
 
         for (const instance of this.state.instances) {
             const stateName = chamberState(playerState, instance);
             if (stateName === "unknown") continue;
-            const cells = dungeon.getChamberCells(instance);
-            drawPixelChamber(graphics, cells, originX, originY, ROOM_PX, stateName, PIXEL);
+            const room = dungeon.getRoomByInstance(instance);
+            if (!room) continue;
+            drawPixelChamber(graphics, [room], originX, originY, ROOM_PX, stateName, PIXEL);
         }
     }
 }

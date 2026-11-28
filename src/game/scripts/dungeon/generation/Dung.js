@@ -3,13 +3,10 @@
 // Basicamente esse algoritimo é uma modificação de um Wave-function Collapser. Isso é necessário já que o WFC não tem a ideia de espaços em branco ou o tamanho esperado para uma dungeon, então eu adicionei algumas patches para que ele gere uma dungeon válida, sem salas órfãs (sem conexões com a sala inicial) e com um tamanho controlável.
 
 // How it plugs into the game (see ../README.md for the whole pipeline):
-//   input  - a Map of rooms, one per dungeon cell, compiled from the chamber catalog by
-//            ChamberLibrary. Dung only reads id, doors, connections, weight and kind; the
-//            game attaches extra fields (the chamber blueprint) that pass through untouched.
-//   output - one PlacedRoom per occupied cell. Cells of the same chamber share `instance`,
-//            which is what DungeonManager turns into a ChamberManager when the player enters.
+//   input  - a Map of single-room chamber definitions and their directional exits.
+//   output - one PlacedRoom per occupied dungeon position.
 //
-// Steps: resolveConfig (defaults) -> buildInfos (footprint of every chamber) -> Attempt.run
+// Steps: resolveConfig (defaults) -> buildInfos -> Attempt.run
 // (collapse the frontier one cell at a time) -> Attempt.finish (validate the result).
 // With boss.exit set, each boss is placed with exactly one extra door, and the cell behind
 // it is filled right away with a dead-end room of the exit kind. Failed
@@ -18,9 +15,9 @@
 import Vector2 from "../../../../engine/math/Vector2.js";
 
 const DIRS = [
-    { name: "top", opposite: "bottom", dx: 0, dy: -1 },
+    { name: "up", opposite: "down", dx: 0, dy: -1 },
     { name: "right", opposite: "left", dx: 1, dy: 0 },
-    { name: "bottom", opposite: "top", dx: 0, dy: 1 },
+    { name: "down", opposite: "up", dx: 0, dy: 1 },
     { name: "left", opposite: "right", dx: -1, dy: 0 },
 ];
 
@@ -89,56 +86,22 @@ function resolveConfig(config) {
     return cfg;
 }
 
-// ---- Footprints ---------------------------------------------------------------------
+// ---- Room definitions ---------------------------------------------------------------
 
-// Footprint of every room seen from each one of its cells (the anchor)
 function buildInfos(roomDict) {
-    // symmetric links, even if only one side declares the connection
-    const links = new Map();
-    for (const id of roomDict.keys()) links.set(id, new Map());
-    for (const room of roomDict.values()) {
-        for (const d of DIRS) {
-            const other = room.connections[d.name];
-            if (other === null) continue;
-            if (!links.has(other)) throw new Error(`Room ${room.id} connects to ${other}, which doesn't exist`);
-            links.get(room.id).set(d.name, other);
-            links.get(other).set(d.opposite, room.id);
-        }
-    }
-
     const infos = new Map();
-    for (const anchor of roomDict.keys()) {
-        const cells = [{ id: anchor, dx: 0, dy: 0 }];
-        const cellAt = new Map([[key(0, 0), anchor]]);
-        const seen = new Set([anchor]);
-
-        for (let i = 0; i < cells.length; i++) {
-            const cur = cells[i];
-            for (const d of DIRS) {
-                const next = links.get(cur.id).get(d.name);
-                if (next === undefined) continue;
-                const nx = cur.dx + d.dx, ny = cur.dy + d.dy;
-                const at = cellAt.get(key(nx, ny));
-                if (at !== undefined) {
-                    if (at !== next) throw new Error(`Inconsistent layout in room ${anchor}`);
-                    continue;
-                }
-                if (seen.has(next)) throw new Error(`Inconsistent layout in room ${anchor}`);
-                seen.add(next);
-                cellAt.set(key(nx, ny), next);
-                cells.push({ id: next, dx: nx, dy: ny });
+    for (const [id, room] of roomDict) {
+        for (const direction of DIRS) {
+            if (typeof room.doors?.[direction.name] !== "boolean") {
+                throw new Error(`Room ${id} needs a boolean door value for "${direction.name}".`);
             }
         }
-
-        const kinds = cells.map(c => roomDict.get(c.id).kind ?? "normal");
-        infos.set(anchor, {
-            priority: Math.max(...cells.map(c => roomDict.get(c.id).priority ?? 0)),
-            cells,
-            cellAt,
-            // divided by the cell count, otherwise big rooms get more anchors
-            weight: (roomDict.get(anchor).weight ?? 1) / cells.length,
-            kind: kinds.find(k => k !== "normal") ?? "normal",
-            span: Math.max(...cells.map(c => Math.max(Math.abs(c.dx), Math.abs(c.dy)))),
+        infos.set(id, {
+            id,
+            priority: room.priority ?? 0,
+            weight: room.weight ?? 1,
+            kind: room.kind ?? "normal",
+            doors: room.doors,
         });
     }
     return infos;
@@ -154,12 +117,11 @@ class Attempt {
     bossInstances = [];
     exitSlots = new Set(); // cells right after a boss, reserved for its exit room
 
-    constructor(roomDict, infos, spawnable, cfg, maxSpan) {
+    constructor(roomDict, infos, spawnable, cfg) {
         this.roomDict = roomDict;
         this.infos = infos;
         this.spawnable = spawnable;
         this.cfg = cfg;
-        this.maxSpan = maxSpan;
     }
 
     run(initialRoom) {
@@ -324,7 +286,7 @@ class Attempt {
 
         if (cfg.weightModifier) {
             w *= cfg.weightModifier({
-                room: c.id, cells: c.info.cells.map(cell => cell.id), kind, x: at.x, y: at.y, distance: at.depth,
+                room: c.id, kind, x: at.x, y: at.y, distance: at.depth,
                 roomCount: this.depths.length, frontierSize: this.frontier.size,
                 newDoors: c.open, loops: c.loops, weight: w,
             });
@@ -362,8 +324,8 @@ class Attempt {
 
     // Whether an exit room fits at `slot` once the boss is placed at (x, y).
     exitFits(info, x, y, slot) {
-        const cells = info.cells.map(c => [key(x + c.dx, y + c.dy), { room: c.id }]);
-        for (const [k, v] of cells) this.grid.set(k, v);
+        const k = key(x, y);
+        this.grid.set(k, { room: info.id, position: new Vector2(x, y), instance: -1 });
         try {
             for (const [, exit] of this.spawnable) {
                 if (exit.kind !== this.cfg.exitKind) continue;
@@ -372,7 +334,7 @@ class Attempt {
             }
             return false;
         } finally {
-            for (const [k] of cells) this.grid.delete(k);
+            this.grid.delete(k);
         }
     }
 
@@ -380,23 +342,21 @@ class Attempt {
     // whose slot touches existing rooms (it will squeeze in between them), and new doors
     // that don't lead farther from the start (the map folds back on itself).
     crowdingOf(info, x, y, targets) {
-        const own = new Set(info.cells.map(c => key(x + c.dx, y + c.dy)));
+        const own = key(x, y);
         const seen = new Set();
         let crowd = 0;
-        for (const c of info.cells) {
-            for (let dy = -1; dy <= 1; dy++) {
-                for (let dx = -1; dx <= 1; dx++) {
-                    const k = key(x + c.dx + dx, y + c.dy + dy);
-                    if (own.has(k) || seen.has(k)) continue;
-                    seen.add(k);
-                    if (this.grid.has(k)) crowd++;
-                }
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                const adjacent = key(x + dx, y + dy);
+                if ((dx === 0 && dy === 0) || seen.has(adjacent)) continue;
+                seen.add(adjacent);
+                if (this.grid.has(adjacent)) crowd++;
             }
         }
         for (const t of targets) {
             for (const d of DIRS) {
                 const k = key(t.x + d.dx, t.y + d.dy);
-                if (!own.has(k) && this.grid.has(k)) crowd++;
+                if (k !== own && this.grid.has(k)) crowd++;
             }
             if (t.x * t.x + t.y * t.y <= t.fromX * t.fromX + t.fromY * t.fromY) crowd++;
         }
@@ -410,34 +370,22 @@ class Attempt {
         let open = 0, joined = 0;
         const targets = [];
 
-        for (const cell of info.cells) {
-            const cx = x + cell.dx, cy = y + cell.dy;
-            if (this.grid.has(key(cx, cy)) || Math.abs(cx) > ext || Math.abs(cy) > ext) return null;
-            const doors = this.roomDict.get(cell.id).doors;
+        if (this.grid.has(key(x, y)) || Math.abs(x) > ext || Math.abs(y) > ext) return null;
+        for (const d of DIRS) {
+            const isOpen = info.doors[d.name];
+            const nx = x + d.dx, ny = y + d.dy;
+            if (Math.abs(nx) > ext || Math.abs(ny) > ext) {
+                if (isOpen) return null;
+                continue;
+            }
 
-            for (const d of DIRS) {
-                const isOpen = doors[d.name];
-
-                const inner = info.cellAt.get(key(cell.dx + d.dx, cell.dy + d.dy));
-                if (inner !== undefined) {
-                    if (isOpen !== this.roomDict.get(inner).doors[d.opposite]) return null;
-                    continue;
-                }
-
-                const nx = cx + d.dx, ny = cy + d.dy;
-                if (Math.abs(nx) > ext || Math.abs(ny) > ext) {
-                    if (isOpen) return null; // door out of bounds
-                    continue;
-                }
-
-                const neighbor = this.grid.get(key(nx, ny));
-                if (neighbor) {
-                    if (isOpen !== this.roomDict.get(neighbor.room).doors[d.opposite]) return null;
-                    if (isOpen) joined++;
-                } else if (isOpen) {
-                    open++;
-                    targets.push({ x: nx, y: ny, fromX: cx, fromY: cy });
-                }
+            const neighbor = this.grid.get(key(nx, ny));
+            if (neighbor) {
+                if (isOpen !== this.roomDict.get(neighbor.room).doors[d.opposite]) return null;
+                if (isOpen) joined++;
+            } else if (isOpen) {
+                open++;
+                targets.push({ x: nx, y: ny, fromX: x, fromY: y });
             }
         }
         return { open, joined, targets };
@@ -459,32 +407,23 @@ class Attempt {
         this.kindCounts.set(info.kind, (this.kindCounts.get(info.kind) ?? 0) + 1);
         if (info.kind === "boss") this.bossInstances.push(instance);
 
-        for (const cell of info.cells) {
-            const cx = x + cell.dx, cy = y + cell.dy;
-            this.grid.set(key(cx, cy), { room: cell.id, position: new Vector2(cx, cy), instance });
-            this.frontier.delete(key(cx, cy));
-        }
+        this.grid.set(key(x, y), { room: info.id, position: new Vector2(x, y), instance });
+        this.frontier.delete(key(x, y));
 
-        for (const cell of info.cells) {
-            const doors = this.roomDict.get(cell.id).doors;
-            for (const d of DIRS) {
-                if (!doors[d.name]) continue;
-                const nx = x + cell.dx + d.dx, ny = y + cell.dy + d.dy;
-                const k = key(nx, ny);
-                if (!this.grid.has(k) && !this.frontier.has(k)) {
-                    this.frontier.set(k, { x: nx, y: ny, depth: 0 });
-                }
-                // the boss's one open door leads to its exit
-                if (info.kind === "boss" && this.cfg.exitKind && !this.grid.has(k)) this.exitSlots.add(k);
+        for (const d of DIRS) {
+            if (!info.doors[d.name]) continue;
+            const nx = x + d.dx, ny = y + d.dy;
+            const k = key(nx, ny);
+            if (!this.grid.has(k) && !this.frontier.has(k)) {
+                this.frontier.set(k, { x: nx, y: ny, depth: 0 });
             }
+            if (info.kind === "boss" && this.cfg.exitKind && !this.grid.has(k)) this.exitSlots.add(k);
         }
 
         // invalidate the cache of cells close enough to be affected
-        const r = this.maxSpan + 1;
+        const r = 2;
         for (const e of this.frontier.values()) {
-            const near = info.cells.some(c =>
-                Math.abs(e.x - (x + c.dx)) <= r && Math.abs(e.y - (y + c.dy)) <= r);
-            if (near) e.candidates = undefined;
+            if (Math.abs(e.x - x) <= r && Math.abs(e.y - y) <= r) e.candidates = undefined;
         }
     }
 
@@ -502,12 +441,12 @@ class Attempt {
         // real BFS (loops can shorten paths)
         // VAI FUNCIONAR SIM
         const adj = this.depths.map(() => []);
-        for (const cell of this.grid.values()) {
-            const doors = this.roomDict.get(cell.room).doors;
+        for (const room of this.grid.values()) {
+            const doors = this.roomDict.get(room.room).doors;
             for (const d of DIRS) {
                 if (!doors[d.name]) continue;
-                const nb = this.grid.get(key(cell.position.x + d.dx, cell.position.y + d.dy));
-                if (nb && nb.instance !== cell.instance) adj[cell.instance].push(nb.instance);
+                const nb = this.grid.get(key(room.position.x + d.dx, room.position.y + d.dy));
+                if (nb && nb.instance !== room.instance) adj[room.instance].push(nb.instance);
             }
         }
 
@@ -546,11 +485,10 @@ function generateDungeonWithStats(roomDict, initialRoom, config) {
     }
 
     const spawnable = [...infos.entries()].filter(([id]) => (roomDict.get(id).kind ?? "normal") !== "start");
-    const maxSpan = Math.max(...[...infos.values()].map(i => i.span));
     const failures = {};
 
     for (let attempt = 1; attempt <= cfg.maxAttempts; attempt++) {
-        const result = new Attempt(roomDict, infos, spawnable, cfg, maxSpan).run(initialRoom);
+        const result = new Attempt(roomDict, infos, spawnable, cfg).run(initialRoom);
         if ("reason" in result) {
             failures[result.reason] = (failures[result.reason] ?? 0) + 1;
             continue;

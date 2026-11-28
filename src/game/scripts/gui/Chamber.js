@@ -2,10 +2,9 @@ import GameObject from "../../../engine/core/GameObject.js";
 import Prefab from "../../../engine/core/Prefab.js";
 import Renderer from "../../../engine/rendering/Renderer.js";
 import PlayerState from "../player/PlayerState.js";
-import DungeonManager from "../dungeon/DungeonManager.js";
+import { ROOM_HEIGHT } from "../Config.js";
 
-const CHAMBER_WIDTH = 17;
-const CHAMBER_HEIGHT = 11;
+const CHAMBER_SIZE = ROOM_HEIGHT;
 export const CHAMBER_DISCOVERED_COLOR = "#3f3e36";
 export const CHAMBER_VISITED_COLOR = "#7b7b7b";
 export const CHAMBER_CURRENT_COLOR = "#dddddd";
@@ -25,59 +24,13 @@ export function chamberColor(state) {
     return CHAMBER_DISCOVERED_COLOR;
 }
 
-export function drawChamber(graphics, cells, originX, originY, roomPx, state) {
-    if (!cells?.length) return;
-
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const cell of cells) {
-        const x = cell.position.x;
-        const y = cell.position.y;
-        minX = Math.min(minX, x);
-        minY = Math.min(minY, y);
-        maxX = Math.max(maxX, x);
-        maxY = Math.max(maxY, y);
-    }
-
-    const occupied = (x, y) => {
-        for (const cell of cells) {
-            if (cell.position.x === x && cell.position.y === y) return true;
-        }
-        return false;
-    };
-
-    const offsetX = originX + minX * roomPx;
-    const offsetY = originY + minY * roomPx;
-    const color = chamberColor(state);
-
-    for (let y = minY; y <= maxY; y++) {
-        for (let x = minX; x <= maxX; x++) {
-            if (!occupied(x, y)) continue;
-            graphics.fillRect(
-                offsetX + (x - minX) * roomPx,
-                offsetY + (y - minY) * roomPx,
-                roomPx,
-                roomPx,
-                color
-            );
-        }
-    }
-
-    for (let y = minY; y <= maxY; y++) {
-        for (let x = minX; x <= maxX; x++) {
-            if (!occupied(x, y)) continue;
-
-            const baseX = offsetX + (x - minX) * roomPx;
-            const baseY = offsetY + (y - minY) * roomPx;
-
-            if (!occupied(x, y + 1)) graphics.fillRect(baseX, baseY + roomPx - 1, roomPx, 1, CHAMBER_SHADOW_COLOR);
-            if (!occupied(x + 1, y)) graphics.fillRect(baseX + roomPx - 1, baseY, 1, roomPx, CHAMBER_SHADOW_COLOR);
-
-            if (!occupied(x - 1, y) && !occupied(x, y - 1)) graphics.clearRect(baseX, baseY, 1, 1);
-            if (!occupied(x + 1, y) && !occupied(x, y - 1)) graphics.clearRect(baseX + roomPx - 1, baseY, 1, 1);
-            if (!occupied(x - 1, y) && !occupied(x, y + 1)) graphics.clearRect(baseX, baseY + roomPx - 1, 1, 1);
-            if (!occupied(x + 1, y) && !occupied(x, y + 1)) graphics.clearRect(baseX + roomPx - 1, baseY + roomPx - 1, 1, 1);
-        }
-    }
+export function drawChamber(graphics, position, originX, originY, roomSize, state) {
+    if (!position) return;
+    const x = originX + position.x * roomSize;
+    const y = originY + position.y * roomSize;
+    graphics.fillRect(x, y, roomSize, roomSize, chamberColor(state));
+    graphics.fillRect(x, y + roomSize - 1, roomSize, 1, CHAMBER_SHADOW_COLOR);
+    graphics.fillRect(x + roomSize - 1, y, 1, roomSize, CHAMBER_SHADOW_COLOR);
 }
 
 const PIXEL_PALETTE = {
@@ -86,87 +39,68 @@ const PIXEL_PALETTE = {
     current: { fill: CHAMBER_CURRENT_COLOR, edge: "#ffffff", shade: "#a9a9a9" },
 };
 
-export function drawPixelChamber(graphics, cells, originX, originY, roomPx, state, pixel) {
+export function drawPixelChamber(graphics, cells, originX, originY, roomSize, state, pixel) {
     if (!cells?.length) return;
 
     const { fill, edge, shade } = PIXEL_PALETTE[state] ?? PIXEL_PALETTE.discovered;
-    const P = pixel;
-    const set = new Set();
-    for (const cell of cells) set.add(`${cell.position.x},${cell.position.y}`);
-    const occupied = (x, y) => set.has(`${x},${y}`);
+    const occupiedCells = new Set(cells.map(cell => `${cell.position.x},${cell.position.y}`));
+    const occupied = (x, y) => occupiedCells.has(`${x},${y}`);
 
     for (const cell of cells) {
-        const cx = cell.position.x;
-        const cy = cell.position.y;
+        const { x: cx, y: cy } = cell.position;
         const hasT = occupied(cx, cy - 1);
         const hasB = occupied(cx, cy + 1);
         const hasL = occupied(cx - 1, cy);
         const hasR = occupied(cx + 1, cy);
+        const left = originX + cx * roomSize;
+        const top = originY + cy * roomSize;
+        const right = left + roomSize;
+        const bottom = top + roomSize;
+        const nw = !hasL && !hasT ? pixel : 0;
+        const ne = !hasR && !hasT ? pixel : 0;
+        const sw = !hasL && !hasB ? pixel : 0;
+        const se = !hasR && !hasB ? pixel : 0;
 
-        const left = originX + cx * roomPx;
-        const top = originY + cy * roomPx;
-        const right = left + roomPx;
-        const bottom = top + roomPx;
-        const w = roomPx;
-        const h = roomPx;
+        if (!hasT) graphics.fillRect(left + nw, top, roomSize - nw - ne, pixel, edge);
+        if (!hasB) graphics.fillRect(left + sw, bottom - pixel, roomSize - sw - se, pixel, edge);
+        if (!hasL) graphics.fillRect(left, top + (hasT ? 0 : pixel), pixel, roomSize - (hasT ? 0 : pixel) - (hasB ? 0 : pixel), edge);
+        if (!hasR) graphics.fillRect(right - pixel, top + (hasT ? 0 : pixel), pixel, roomSize - (hasT ? 0 : pixel) - (hasB ? 0 : pixel), edge);
 
-        // Outline, with convex corners notched.
-        const nw = !hasL && !hasT ? P : 0;
-        const ne = !hasR && !hasT ? P : 0;
-        const sw = !hasL && !hasB ? P : 0;
-        const se = !hasR && !hasB ? P : 0;
-        if (!hasT) graphics.fillRect(left + nw, top, w - nw - ne, P, edge);
-        if (!hasB) graphics.fillRect(left + sw, bottom - P, w - sw - se, P, edge);
-        if (!hasL) graphics.fillRect(left, top + (hasT ? 0 : P), P, h - (hasT ? 0 : P) - (hasB ? 0 : P), edge);
-        if (!hasR) graphics.fillRect(right - P, top + (hasT ? 0 : P), P, h - (hasT ? 0 : P) - (hasB ? 0 : P), edge);
+        const innerLeft = left + (hasL ? 0 : pixel);
+        const innerTop = top + (hasT ? 0 : pixel);
+        const innerRight = right - (hasR ? 0 : pixel);
+        const innerBottom = bottom - (hasB ? 0 : pixel);
+        graphics.fillRect(innerLeft, innerTop, innerRight - innerLeft, innerBottom - innerTop, fill);
 
-        const il = left + (hasL ? 0 : P);
-        const it = top + (hasT ? 0 : P);
-        const ir = right - (hasR ? 0 : P);
-        const ib = bottom - (hasB ? 0 : P);
-        graphics.fillRect(il, it, ir - il, ib - it, fill);
+        if (!hasB) graphics.fillRect(innerLeft, innerBottom - pixel, innerRight - innerLeft, pixel, shade);
+        if (!hasR) graphics.fillRect(innerRight - pixel, innerTop, pixel, innerBottom - innerTop, shade);
 
-        if (!hasB) graphics.fillRect(il, ib - P, ir - il, P, shade);
-        if (!hasR) graphics.fillRect(ir - P, it, P, ib - it, shade);
-
-        // Fill concave corners so the outline stays unbroken.
-        if (hasL && hasT && !occupied(cx - 1, cy - 1)) graphics.fillRect(left, top, P, P, edge);
-        if (hasR && hasT && !occupied(cx + 1, cy - 1)) graphics.fillRect(right - P, top, P, P, edge);
-        if (hasL && hasB && !occupied(cx - 1, cy + 1)) graphics.fillRect(left, bottom - P, P, P, edge);
-        if (hasR && hasB && !occupied(cx + 1, cy + 1)) graphics.fillRect(right - P, bottom - P, P, P, edge);
+        if (hasL && hasT && !occupied(cx - 1, cy - 1)) graphics.fillRect(left, top, pixel, pixel, edge);
+        if (hasR && hasT && !occupied(cx + 1, cy - 1)) graphics.fillRect(right - pixel, top, pixel, pixel, edge);
+        if (hasL && hasB && !occupied(cx - 1, cy + 1)) graphics.fillRect(left, bottom - pixel, pixel, pixel, edge);
+        if (hasR && hasB && !occupied(cx + 1, cy + 1)) graphics.fillRect(right - pixel, bottom - pixel, pixel, pixel, edge);
     }
 }
 
 export class ChamberRenderer extends Renderer {
     chamber = null;
-    width = 1;
-    height = 1;
     state = "discovered";
 
     start() {
         this.player = GameObject.findWithTag("player");
-        this.playerState = this.player.getComponent(PlayerState);
+        this.playerState = this.player?.getComponent(PlayerState);
     }
 
     update() {
-        this.gameObject.transform.scale.set(CHAMBER_WIDTH * this.width, CHAMBER_HEIGHT * this.height);
-
-        this.onThisChamber = this.playerState?.currentChamber?.instance === this.chamber.instance;
+        this.gameObject.transform.scale.set(CHAMBER_SIZE, CHAMBER_SIZE);
+        this.onThisChamber = this.playerState?.currentChamber?.instance === this.chamber?.instance;
     }
 
     render(graphics) {
         if (!this.chamber) return;
-
-        const instance = this.chamber.instance;
-        const state = chamberState(this.playerState, instance);
+        const state = chamberState(this.playerState, this.chamber.instance);
         if (state === "unknown") return;
-
-        const roomPx = CHAMBER_WIDTH;
-        const dungeon = DungeonManager.instance;
-        const cells = dungeon?.getChamberCells(instance) ?? this.chamber.cells ?? [];
-        let minX = Infinity;
-        for (const cell of cells) minX = Math.min(minX, cell.position.x);
-        drawChamber(graphics, cells, -minX * roomPx, 0, roomPx, state);
+        drawChamber(graphics, { x: 0, y: 0 }, 0, 0, CHAMBER_SIZE, state);
     }
 }
 

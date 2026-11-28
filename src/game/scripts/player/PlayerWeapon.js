@@ -37,7 +37,7 @@ export default class PlayerWeapon extends Component {
         this.#cooldownRemaining = Math.max(0, this.#cooldownRemaining - Time.deltaTime);
 
         const aimKey = this.#updateAimKey();
-        if (!aimKey || !this.weapon || this.#cooldownRemaining > 0 || this.playerState.isDead) return;
+        if (!aimKey || !this.weapon || this.#cooldownRemaining > 0 || this.playerState.isDead || this.playerState.controlsLocked) return;
 
         this.attack(AIM_ROTATIONS[aimKey]);
         this.#cooldownRemaining = this.weapon.cooldown;

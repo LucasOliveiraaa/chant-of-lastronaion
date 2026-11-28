@@ -15,7 +15,7 @@ export default class Enemy extends Component {
     stopDistance = 0;
 
     start() {
-        this.gameObject.transform.scale.set(50, 50);
+        this.gameObject.transform.scale.set(32, 32);
 
         const renderer = this.gameObject.getComponent(SolidRenderer);
         if (renderer) renderer.color = "#550000";

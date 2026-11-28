@@ -2,6 +2,7 @@ import Component from "../../../engine/core/Component.js";
 import GameObject from "../../../engine/core/GameObject.js";
 import Collider from "../../../engine/physics/Collider.js";
 import { INTERACTABLE_RANGE } from "../Config.js";
+import PlayerState from "../player/PlayerState.js";
 import { addItemToSelection, removeItemFromSelection } from "../gui/ItemSelection.js";
 
 // Hysteresis so standing on the edge of the range doesn't flicker.
@@ -35,7 +36,9 @@ export default class Interactable extends Component {
 
     interact() {
         if (!this.canInteract || this.isDestroyed || !this.onInteract) return;
-        this.onInteract(this, this.player);
+        const player = this.player;
+        if (player?.getComponent(PlayerState)?.controlsLocked) return;
+        this.onInteract(this, player);
     }
 
     // Not awake: `new GameObject(..., Interactable)` awakes before the fields are set.
