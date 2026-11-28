@@ -1,285 +1,563 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sprite sheet slicer</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sprite Sheet Slicer</title>
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+<style>
+* { box-sizing: border-box; }
 
-        body {
-            font-family: Inter, system-ui, sans-serif;
-            background: #f4f5f7;
-            color: #20242c;
-            margin: 0;
-            padding: 40px 20px;
-        }
+body {
+    font-family: Inter, system-ui, sans-serif;
+    background: #f4f5f7;
+    color: #20242c;
+    margin: 0;
+    padding: 40px 20px;
+}
 
-        h1 {
-            margin: 0 0 25px;
-            font-size: 28px;
-            font-weight: 700;
-        }
+h1 { margin: 0 0 25px; font-size: 28px; font-weight: 700; }
 
-        .controls {
-            max-width: 900px;
-            background: white;
-            border: 1px solid #e1e4e8;
-            border-radius: 12px;
-            padding: 24px;
-            margin-bottom: 25px;
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
-            box-shadow: 0 3px 12px #00000008;
-        }
+.controls {
+    max-width: 900px;
+    background: white;
+    border: 1px solid #e1e4e8;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 25px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    box-shadow: 0 3px 12px #00000008;
+}
 
-        .controls label {
-            display: flex;
-            flex-direction: column;
-            gap: 7px;
-            font-size: 13px;
-            font-weight: 600;
-            color: #555e6b;
-        }
+.controls label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #555e6b;
+}
 
-        .controls input[type="number"] {
-            width: 100%;
-            padding: 10px 12px;
-            border: 1px solid #d9dee5;
-            border-radius: 7px;
-            background: #fafbfc;
-            color: #20242c;
-            font-size: 14px;
-            outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
+.controls input[type="number"] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d9dee5;
+    border-radius: 7px;
+    background: #fafbfc;
+    color: #20242c;
+    font-size: 14px;
+    outline: none;
+}
 
-        .controls input[type="number"]:focus {
-            border-color: #4f7df3;
-            box-shadow: 0 0 0 3px #4f7df320;
-        }
+.controls input[type="number"]:focus {
+    border-color: #4f7df3;
+    box-shadow: 0 0 0 3px #4f7df320;
+}
 
-        .controls input[type="file"] {
-            grid-column: 1 / -1;
-            width: 100%;
-            padding: 12px;
-            background: #f8f9fb;
-            border: 1px dashed #cbd1da;
-            border-radius: 8px;
-            cursor: pointer;
-        }
+.controls input[type="file"] {
+    grid-column: 1 / -1;
+    width: 100%;
+    padding: 12px;
+    background: #f8f9fb;
+    border: 1px dashed #cbd1da;
+    border-radius: 8px;
+    cursor: pointer;
+}
 
-        #sliceButton {
-            grid-column: 1 / -1;
-            padding: 12px;
-            border: none;
-            border-radius: 7px;
-            background: #3568df;
-            color: white;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
+button {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 7px;
+    background: #3568df;
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
 
-        #sliceButton:hover {
-            background: #2855bd;
-        }
+button:hover { background: #2855bd; }
 
-        .canvas-container {
-            background: white;
-            border: 1px solid #e1e4e8;
-            border-radius: 12px;
-            padding: 20px;
-            overflow: auto;
-            min-height: 150px;
-        }
+#sliceButton { grid-column: 1 / -1; padding: 12px; }
 
-        canvas {
-            display: block;
-            max-width: 100%;
-            height: auto;
-            margin: auto;
-            background-color: #f8f9fb;
-            background-image:
-                linear-gradient(45deg, #e8eaee 25%, transparent 25%),
-                linear-gradient(-45deg, #e8eaee 25%, transparent 25%),
-                linear-gradient(45deg, transparent 75%, #e8eaee 75%),
-                linear-gradient(-45deg, transparent 75%, #e8eaee 75%);
-            background-size: 20px 20px;
-            background-position:
-                0 0, 0 10px, 10px -10px, -10px 0;
-        }
+.scissors-controls {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 12px;
+}
 
-        @media (max-width: 600px) {
-            body {
-                padding: 20px 12px;
-            }
+.scissors-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
 
-            .controls {
-                grid-template-columns: repeat(2, 1fr);
-                padding: 16px;
-                gap: 15px;
-            }
-        }
-    </style>
+.scissors-header h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.scissor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid #e1e4e8;
+    border-radius: 8px;
+    background: #f8f9fb;
+}
+
+.scissor-geometry,
+.scissor-grid-options {
+    display: grid;
+    gap: 12px;
+}
+
+.scissor-geometry {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.scissor-grid-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#scissorList {
+    display: grid;
+    gap: 12px;
+}
+
+.scissor-header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.scissor-header h3 {
+    margin: 0;
+    font-size: 14px;
+}
+
+.scissor-error {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: #b42318;
+    font-size: 12px;
+}
+
+/* ZOOM */
+
+.zoom-controls {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    background: #f8f9fb;
+    border: 1px solid #e1e4e8;
+    border-radius: 8px;
+}
+
+.zoom-controls button { min-width: 40px; }
+
+.zoom-controls input { flex: 1; min-width: 50px; accent-color: #3568df; }
+
+#zoomValue { min-width: 55px; text-align: center; font-size: 13px; font-weight: 700; }
+
+/* VISUALIZAÇÃO */
+
+.canvas-container {
+    background: white;
+    border: 1px solid #e1e4e8;
+    border-radius: 12px;
+    padding: 20px;
+    overflow: auto;
+    min-height: 150px;
+    max-width: 100%;
+}
+
+.canvas-wrapper {
+    position: relative;
+    width: fit-content;
+    margin: auto;
+}
+
+.canvas-wrapper canvas {
+    display: block;
+    max-width: none;
+}
+
+/* Mantém os pixels nítidos ao dar zoom (pixel art) */
+#imageCanvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    image-rendering: pixelated;
+}
+
+#gridCanvas {
+    position: relative;
+    pointer-events: none;
+}
+
+@media (max-width: 600px) {
+    body { padding: 20px 12px; }
+    .controls { grid-template-columns: repeat(2, 1fr); padding: 16px; gap: 15px; }
+    .scissor-geometry,
+    .scissor-grid-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .zoom-controls { flex-wrap: wrap; }
+}
+</style>
 </head>
+
 <body>
-    <h1>Sprite sheet slicer</h1>
 
-    <div class="controls">
-        <input type="file" id="spriteFile" accept="image/*">
+<h1>Sprite Sheet Slicer</h1>
 
-        <label for="rows">
-            Rows
-            <input type="number" id="rows" value="1" min="1">
-        </label>
+<div class="controls">
 
-        <label for="cols">
-            Columns
-            <input type="number" id="cols" value="1" min="1">
-        </label>
+    <input type="file" id="spriteFile" accept="image/*">
 
-        <label for="gapX">
-            Gap X
-            <input type="number" id="gapX" value="0" min="0">
-        </label>
-
-        <label for="gapY">
-            Gap Y
-            <input type="number" id="gapY" value="0" min="0">
-        </label>
-
-        <label for="marginX">
-            Margin X
-            <input type="number" id="marginX" value="0" min="0">
-        </label>
-
-        <label for="marginY">
-            Margin Y
-            <input type="number" id="marginY" value="0" min="0">
-        </label>
-
-        <button id="sliceButton">Slice</button>
+    <div class="scissors-controls">
+        <div class="scissors-header">
+            <h2>Scissors</h2>
+            <button type="button" id="addScissor">Add scissor</button>
+        </div>
+        <div id="scissorList"></div>
     </div>
 
-    <div class="canvas-container">
-        <canvas id="spriteCanvas"></canvas>
+    <div class="zoom-controls">
+        <button type="button" id="zoomOut">−</button>
+        <input type="range" id="zoomSlider" min="25" max="500" value="100" step="5">
+        <button type="button" id="zoomIn">+</button>
+        <span id="zoomValue">100%</span>
+        <button type="button" id="resetZoom">Reset</button>
     </div>
 
-    <script>
-        const fileInput = document.getElementById("spriteFile");
-        const canvas = document.getElementById("spriteCanvas");
-        const ctx = canvas.getContext("2d");
+    <button id="sliceButton">Slice</button>
 
-        let spriteImage = new Image();
+</div>
 
-        fileInput.addEventListener("change", (event) => {
-            const file = event.target.files[0];
+<div class="canvas-container" id="canvasContainer">
+    <div class="canvas-wrapper">
+        <canvas id="imageCanvas"></canvas>
+        <canvas id="gridCanvas"></canvas>
+    </div>
+</div>
 
-            if (!file) return;
+<script>
 
-            const url = URL.createObjectURL(file);
+// ELEMENTOS
 
-            spriteImage.onload = () => {
-                canvas.width = spriteImage.width;
-                canvas.height = spriteImage.height;
+const fileInput = document.getElementById("spriteFile");
 
-                URL.revokeObjectURL(url);
-                slice();
-            };
+const imageCanvas = document.getElementById("imageCanvas");
+const gridCanvas = document.getElementById("gridCanvas");
 
-            spriteImage.src = url;
-        });
+const imageCtx = imageCanvas.getContext("2d");
+const gridCtx = gridCanvas.getContext("2d");
 
-        const inputs = document.querySelectorAll(
-            '.controls input[type="number"]'
-        );
+const zoomSlider = document.getElementById("zoomSlider");
+const zoomValue = document.getElementById("zoomValue");
 
-        inputs.forEach(input => {
-            input.addEventListener("input", slice);
-        });
+const canvasContainer = document.getElementById("canvasContainer");
+const scissorList = document.getElementById("scissorList");
 
-        document.getElementById("sliceButton")
-            .addEventListener("click", slice);
+let spriteImage = new Image();
+let zoom = 100;
+let nextScissorNumber = 1;
 
-        function slice() {
-            if (!spriteImage.complete || !spriteImage.naturalWidth) {
-                return;
-            }
 
-            const rows = Number(document.getElementById("rows").value);
-            const cols = Number(document.getElementById("cols").value);
+// CARREGAR IMAGEM
 
-            const gapX = Number(document.getElementById("gapX").value);
-            const gapY = Number(document.getElementById("gapY").value);
+fileInput.addEventListener("change", event => {
 
-            const marginX = Number(document.getElementById("marginX").value);
-            const marginY = Number(document.getElementById("marginY").value);
+    const file = event.target.files[0];
 
-            if (
-                !Number.isInteger(rows) || rows < 1 ||
-                !Number.isInteger(cols) || cols < 1 ||
-                ![gapX, gapY, marginX, marginY].every(
-                    value => Number.isFinite(value) && value >= 0
-                )
-            ) {
-                return;
-            }
+    if (!file) return;
 
-            const spriteWidth =
-                (spriteImage.width - 2 * marginX - (cols - 1) * gapX) / cols;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
 
-            const spriteHeight =
-                (spriteImage.height - 2 * marginY - (rows - 1) * gapY) / rows;
+    img.onload = () => {
 
-            if (spriteWidth <= 0 || spriteHeight <= 0) return;
+        spriteImage = img;
 
-            canvas.width = spriteImage.width;
-            canvas.height = spriteImage.height;
+        // O canvas da imagem mantém a resolução original.
+        imageCanvas.width = img.naturalWidth;
+        imageCanvas.height = img.naturalHeight;
 
-            ctx.drawImage(spriteImage, 0, 0);
+        URL.revokeObjectURL(url);
 
-            ctx.strokeStyle = "#00ff00";
-            ctx.lineWidth = 2;
+        if (scissorList.children.length === 1) {
+            const scissor = scissorList.firstElementChild;
+            scissor.querySelector('[data-field="width"]').value = img.naturalWidth;
+            scissor.querySelector('[data-field="height"]').value = img.naturalHeight;
+        }
 
-            ctx.font = "bold 16px Arial";
-            ctx.textBaseline = "top";
-            ctx.textAlign = "left";
+        drawImage();
+        updateZoom(); // redimensiona o grid e o redesenha
 
-            let spriteNumber = 0;
+    };
 
-            for (let row = 0; row < rows; row++) {
-                for (let col = 0; col < cols; col++) {
-                    const x = marginX + col * (spriteWidth + gapX);
-                    const y = marginY + row * (spriteHeight + gapY);
+    img.onerror = () => {
+        URL.revokeObjectURL(url);
+        alert("Não foi possível carregar a imagem.");
+    };
 
-                    ctx.strokeRect(x, y, spriteWidth, spriteHeight);
+    img.src = url;
 
-                    const text = String(spriteNumber);
-                    const textX = x + 3;
-                    const textY = y + 3;
+});
 
-                    ctx.fillStyle = "black";
-                    ctx.fillRect(
-                        textX - 2,
-                        textY - 2,
-                        ctx.measureText(text).width + 6,
-                        20
-                    );
 
-                    ctx.fillStyle = "white";
-                    ctx.fillText(text, textX, textY);
+// DESENHAR IMAGEM ORIGINAL
 
-                    spriteNumber++;
-                }
+function drawImage() {
+
+    if (!spriteImage.complete || !spriteImage.naturalWidth) return;
+
+    imageCtx.clearRect(0, 0, imageCanvas.width, imageCanvas.height);
+    imageCtx.drawImage(spriteImage, 0, 0);
+
+}
+
+
+// CONTROLE DE ZOOM
+
+function updateZoom() {
+
+    zoomSlider.value = zoom;
+    zoomValue.textContent = zoom + "%";
+
+    const scale = zoom / 100;
+
+    const displayWidth = Math.round(imageCanvas.width * scale);
+    const displayHeight = Math.round(imageCanvas.height * scale);
+
+    // A imagem é escalada pelo CSS.
+    imageCanvas.style.width = displayWidth + "px";
+    imageCanvas.style.height = displayHeight + "px";
+
+    // O grid tem o bitmap no tamanho EXIBIDO (1 pixel do canvas = 1 pixel da tela).
+    // Assim linhas e textos mantêm tamanho constante e ficam nítidos em qualquer zoom.
+    // (Alterar width/height também limpa o canvas.)
+    gridCanvas.width = displayWidth;
+    gridCanvas.height = displayHeight;
+    gridCanvas.style.width = displayWidth + "px";
+    gridCanvas.style.height = displayHeight + "px";
+
+    drawGrid();
+
+}
+
+
+document.getElementById("zoomIn").addEventListener("click", () => {
+    zoom = Math.min(500, zoom + 25);
+    updateZoom();
+});
+
+document.getElementById("zoomOut").addEventListener("click", () => {
+    zoom = Math.max(25, zoom - 25);
+    updateZoom();
+});
+
+zoomSlider.addEventListener("input", () => {
+    zoom = Number(zoomSlider.value);
+    updateZoom();
+});
+
+document.getElementById("resetZoom").addEventListener("click", () => {
+    zoom = 100;
+    updateZoom();
+    canvasContainer.scrollTop = 0;
+    canvasContainer.scrollLeft = 0;
+});
+
+
+// DESENHAR GRID
+
+function drawGrid() {
+
+    if (!spriteImage.complete || !spriteImage.naturalWidth) return;
+
+    gridCtx.clearRect(0, 0, gridCanvas.width, gridCanvas.height);
+
+    const scale = zoom / 100;
+
+    gridCtx.font = "bold 16px Arial";
+    gridCtx.textBaseline = "top";
+    gridCtx.textAlign = "left";
+
+    for (const scissor of scissorList.children) {
+        const x = Number(scissor.querySelector('[data-field="x"]').value);
+        const y = Number(scissor.querySelector('[data-field="y"]').value);
+        const width = Number(scissor.querySelector('[data-field="width"]').value);
+        const height = Number(scissor.querySelector('[data-field="height"]').value);
+        const rows = Number(scissor.querySelector('[data-field="rows"]').value);
+        const cols = Number(scissor.querySelector('[data-field="cols"]').value);
+        const gapX = Number(scissor.querySelector('[data-field="gapX"]').value);
+        const gapY = Number(scissor.querySelector('[data-field="gapY"]').value);
+        const marginX = Number(scissor.querySelector('[data-field="marginX"]').value);
+        const marginY = Number(scissor.querySelector('[data-field="marginY"]').value);
+        const error = scissor.querySelector(".scissor-error");
+
+        if (
+            ![x, y, width, height].every(Number.isInteger) ||
+            x < 0 || y < 0 || width < 1 || height < 1 ||
+            x + width > imageCanvas.width || y + height > imageCanvas.height
+        ) {
+            error.textContent = "Position and size must fit inside the image.";
+            continue;
+        }
+
+        if (
+            !Number.isInteger(rows) || rows < 1 ||
+            !Number.isInteger(cols) || cols < 1 ||
+            ![gapX, gapY, marginX, marginY].every(
+                value => Number.isFinite(value) && value >= 0
+            )
+        ) {
+            error.textContent = "Enter valid rows, columns, gaps, and margins.";
+            continue;
+        }
+
+        error.textContent = "";
+
+        const spriteWidth =
+            (width - 2 * marginX - (cols - 1) * gapX) / cols;
+
+        const spriteHeight =
+            (height - 2 * marginY - (rows - 1) * gapY) / rows;
+
+        if (spriteWidth <= 0 || spriteHeight <= 0) {
+            error.textContent = "Grid spacing leaves no room for cells.";
+            continue;
+        }
+
+        gridCtx.save();
+        gridCtx.beginPath();
+        gridCtx.rect(x * scale, y * scale, width * scale, height * scale);
+        gridCtx.clip();
+
+        gridCtx.setLineDash([6, 4]);
+        gridCtx.strokeStyle = "#ff7a00";
+        gridCtx.lineWidth = 2;
+        gridCtx.strokeRect(x * scale, y * scale, width * scale, height * scale);
+
+        gridCtx.setLineDash([]);
+        gridCtx.strokeStyle = "#00ff00";
+        gridCtx.lineWidth = 2;
+
+        let spriteNumber = 0;
+
+        for (let row = 0; row < rows; row++) {
+            for (let col = 0; col < cols; col++) {
+                // Coordenadas locais da tesoura -> coordenadas da tela
+                const cellX = (x + marginX + col * (spriteWidth + gapX)) * scale;
+                const cellY = (y + marginY + row * (spriteHeight + gapY)) * scale;
+
+                const cellWidth = spriteWidth * scale;
+                const cellHeight = spriteHeight * scale;
+
+                gridCtx.strokeRect(cellX, cellY, cellWidth, cellHeight);
+
+                const text = String(spriteNumber);
+                const textX = cellX + 3;
+                const textY = cellY + 3;
+
+                gridCtx.fillStyle = "black";
+                gridCtx.fillRect(
+                    textX - 2,
+                    textY - 2,
+                    gridCtx.measureText(text).width + 6,
+                    20
+                );
+
+                gridCtx.fillStyle = "white";
+                gridCtx.fillText(text, textX, textY);
+
+                spriteNumber++;
             }
         }
-    </script>
+
+        gridCtx.restore();
+    }
+
+}
+
+
+function addScissor(x = 0, y = 0, width = imageCanvas.width, height = imageCanvas.height) {
+    const number = nextScissorNumber++;
+    const scissor = document.createElement("section");
+    scissor.className = "scissor";
+    scissor.innerHTML = `
+        <div class="scissor-header">
+            <h3>Scissor ${number}</h3>
+            <button type="button" class="remove-scissor">Remove</button>
+        </div>
+        <div class="scissor-geometry">
+            <label>X <input type="number" data-field="x" min="0" step="1" value="${x}"></label>
+            <label>Y <input type="number" data-field="y" min="0" step="1" value="${y}"></label>
+            <label>W <input type="number" data-field="width" min="1" step="1" value="${width}"></label>
+            <label>H <input type="number" data-field="height" min="1" step="1" value="${height}"></label>
+        </div>
+        <div class="scissor-grid-options">
+            <label>Rows <input type="number" data-field="rows" min="1" step="1" value="1"></label>
+            <label>Columns <input type="number" data-field="cols" min="1" step="1" value="1"></label>
+            <label>Gap X <input type="number" data-field="gapX" min="0" step="1" value="0"></label>
+            <label>Gap Y <input type="number" data-field="gapY" min="0" step="1" value="0"></label>
+            <label>Margin X <input type="number" data-field="marginX" min="0" step="1" value="0"></label>
+            <label>Margin Y <input type="number" data-field="marginY" min="0" step="1" value="0"></label>
+        </div>
+        <p class="scissor-error" aria-live="polite"></p>
+    `;
+
+    scissor.querySelectorAll('input[type="number"]').forEach(input => {
+        input.addEventListener("input", slice);
+    });
+
+    scissor.querySelector(".remove-scissor").addEventListener("click", () => {
+        scissor.remove();
+        updateScissorButtons();
+        slice();
+    });
+
+    scissorList.appendChild(scissor);
+    updateScissorButtons();
+    slice();
+}
+
+
+function updateScissorButtons() {
+    const scissors = scissorList.querySelectorAll(".scissor");
+    scissors.forEach(scissor => {
+        scissor.querySelector(".remove-scissor").disabled = scissors.length === 1;
+    });
+}
+
+
+document.getElementById("addScissor").addEventListener("click", () => addScissor());
+addScissor(0, 0, 0, 0);
+
+
+// SLICE
+
+function slice() {
+    drawGrid();
+}
+
+
+// ATUALIZAR AUTOMATICAMENTE
+
+document.querySelectorAll('.controls input[type="number"]').forEach(input => {
+    input.addEventListener("input", slice);
+});
+
+document.getElementById("sliceButton").addEventListener("click", slice);
+
+</script>
+
 </body>
 </html>
