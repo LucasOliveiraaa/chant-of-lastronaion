@@ -66,7 +66,7 @@ const DEFINITIONS = [
         index: 462, rarity: RARITY.UNCOMMON, held: true,
         // The flag also adds one thing to every chest.
         stats: { luck: 1 }, flags: ["luckyToe"] },
-    { id: "moreHeart", name: "Mais Coração", description: "+1 coração",
+    { id: "moreHealth", name: "Mais Vida", description: "+1 coração",
         index: 271, rarity: RARITY.RARE, held: true,
         onPickup: ({ playerState }) => {
             // Up to MAX_HEART_CONTAINERS; past it, it only heals.
@@ -90,7 +90,7 @@ const DEFINITIONS = [
     { id: "dogfood", name: "Ração", description: "Ataque +1.5",
         index: 23, rarity: RARITY.RARE, held: true,
         stats: { attack: 1.5 } },
-    { id: "demonicDice", name: "Dado Demoníaco", description: "Seus itens mudam",
+    { id: "demonicDice", name: "Dado Demoníaco", description: "Re-rola todos os itens que você tem",
         index: 162, rarity: RARITY.DEMONIC, held: false,
         onPickup: context => rerollHeldItems(context) },
     { id: "chalice", name: "Cálice", description: "Todos os atributos +1",
@@ -108,7 +108,7 @@ const DEFINITIONS = [
         index: 182, rarity: RARITY.UNCOMMON, held: true,
         stats: { attack: 0.5 },
         onPickup: ({ playerState }) => playerState.loseHealth(0.5) },
-    { id: "devilDeal", name: "Pacto com o Diabo", description: "Tudo +2, resta um só coração",
+    { id: "devilDeal", name: "Pacto com Luiznaion", description: "Tudo +2, resta um só coração",
         index: 226, rarity: RARITY.DEMONIC, held: true,
         stats: ALL_STATS(2),
         onPickup: ({ playerState }) => {
