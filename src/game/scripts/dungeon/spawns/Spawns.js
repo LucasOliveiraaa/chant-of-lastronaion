@@ -84,8 +84,8 @@ export { ItemPrefabs, RandomItem } from "../../items/ItemPool.js";
 // Weapons, taken with F (never dropped as loot).
 export { GuitarPickup, DrumPickup, FlutePickup } from "../../weapons/WeaponPickups.js";
 
-// Leads up to the next floor: a ladder into an opening in the ceiling (assets/sprites/
-// prop_ladder.png, 32 x 48 px), one tile wide. An exit chamber (kind "exit") needs one.
+// Leads up to the next floor: a ladder rising into the dark, its shadow fading above it
+// (assets/sprites/prop_ladder.png, 32 x 48 px), one tile wide. An exit chamber (kind "exit") needs one.
 const LADDER_SPRITE = { path: "assets/sprites/prop_ladder.png", position: new Vector2(0, 0), size: new Vector2(32, 48) };
 
 class StairsPrefab extends Prefab {
