@@ -1,78 +1,48 @@
-// Pixel-art icons for the weapons, drawn from the maps below (one character per pixel, "."
-// is transparent). Used by the weapon pickups on the floor and the HUD's weapon slot.
-// To use a sprite instead, give the Weapon an `icon` (weapons/Weapon.js).
+import Vector2 from "../../../engine/math/Vector2.js";
+import Sprites from "../../../engine/assets/Sprites.js";
 
+// Pixel-art fallback icons for the weapons, drawn from the maps below (one character per
+// pixel, "." is transparent). Used when a weapon has no loaded sprite `icon`.
 export const ICON_PIXELS = 12;
 
-const PALETTE = {
-    b: "#a0522d", // wood
-    d: "#5a2e12", // dark wood
-    n: "#d9b98a", // neck, light wood
-    k: "#2b2420", // black
-    s: "#c8c8c8", // metal
-    w: "#f1ead8", // drum skin
-    r: "#b3322b", // red
-    y: "#e6c35c", // gold
-    h: "#7a1f1a", // dark red
+const WEAPON_ICON_SPRITES = {
+    "guitar-icon": "assets/sprites/violão.png",
+    "drum-icon": "assets/sprites/tambor.png",
+    "flute-icon": "assets/sprites/flauta.png",
 };
 
-const ICONS = {
-    guitar: [
-        "..........kk",
-        ".........knk",
-        "........nnk.",
-        ".......nn...",
-        "......nn....",
-        "..bbbnn.....",
-        ".bbbbbb.....",
-        "bbbkkbbb....",
-        "bbbkkbbb....",
-        "bbbbbbbd....",
-        ".bbbbbd.....",
-        "..ddd.......",
-    ],
-    drum: [
-        "k..........k",
-        ".k........k.",
-        "..k......k..",
-        "..wwwwwwww..",
-        ".wwwwwwwwww.",
-        ".rwwwwwwwwr.",
-        ".rrrrrrrrrr.",
-        ".ryrrryrrry.",
-        ".rryryryryr.",
-        ".rrryrrryrr.",
-        ".hrrrrrrrrh.",
-        "..hhhhhhhh..",
-    ],
-    flute: [
-        "..........ss",
-        ".........sss",
-        "........sks.",
-        ".......sss..",
-        "......sks...",
-        ".....sss....",
-        "....sks.....",
-        "...sss......",
-        "..sks.......",
-        ".sss........",
-        "sss.........",
-        "ss..........",
-    ],
-};
+/** Loads each weapon's icon image and registers its sprite under `<weapon>-icon`. */
+export async function loadWeaponIconSheet() {
+    const sprites = Sprites.getInstance();
 
-/** Draws the weapon's icon over the square (x, y, size). Unknown weapons get a plain mark. */
-export function drawWeaponIcon(graphics, weaponName, x, y, size) {
-    const rows = ICONS[weaponName];
-    if (!rows) {
-        graphics.fillRect(x + size / 4, y + size / 4, size / 2, size / 2, PALETTE.s);
-        return;
-    }
-    const pixel = size / ICON_PIXELS;
-    rows.forEach((row, py) => {
-        for (let px = 0; px < row.length; px++) {
-            const color = PALETTE[row[px]];
-            if (color) graphics.fillRect(x + px * pixel, y + py * pixel, Math.ceil(pixel), Math.ceil(pixel), color);
-        }
-    });
+    await Promise.all(
+        Object.entries(WEAPON_ICON_SPRITES).map(async ([spriteName, path]) => {
+            const sheetId = await sprites.loadSpriteSheet(path, path);
+            const sheet = sprites.getSpriteSheet(sheetId);
+            sprites.defineSprite(sheetId, Vector2.zero(), sheet.size.clone(), spriteName);
+        })
+    );
 }
+
+
+
+/** Draws a weapon's sprite (aspect-ratio preserved) or pixel-art fallback inside (x, y, width, height). */
+export function renderWeaponIcon(graphics, weapon, x, y, width, height = width) {
+    const sprite = weapon?.icon != null ? Sprites.getInstance().getSprite(weapon.icon) : null;
+    if (sprite) {
+        const { x: sw, y: sh } = sprite.size;
+        if (sw > 0 && sh > 0) {
+            const fit = Math.min(width / sw, height / sh);
+            const dw = sw * fit;
+            const dh = sh * fit;
+            graphics.imageSmoothing = dw < sw || dh < sh;
+            graphics.drawSprite(sprite, x + (width - dw) / 2, y + (height - dh) / 2, dw, dh);
+            return;
+        }
+    }
+
+    graphics.imageSmoothing = false;
+    drawWeaponIcon(graphics, weapon?.name, x, y, Math.min(width, height));
+}
+
+

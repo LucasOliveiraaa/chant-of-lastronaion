@@ -1,4 +1,3 @@
-import Sprites from "../../../engine/assets/Sprites.js";
 import Component from "../../../engine/core/Component.js";
 import GameObject from "../../../engine/core/GameObject.js";
 import Prefab from "../../../engine/core/Prefab.js";
@@ -7,7 +6,7 @@ import UIElement from "../../../engine/ui/UIElement.js";
 import PlayerWeapon from "../player/PlayerWeapon.js";
 import { PIXEL, PANEL_BG, drawPanelFrame } from "./Minimap.js";
 import { HUD_TAG } from "./Hud.js";
-import { drawWeaponIcon } from "../weapons/WeaponIcons.js";
+import { renderWeaponIcon } from "../weapons/WeaponIcons.js";
 
 // The top-left corner of the HUD: the hearts line up to its right, the stats below it.
 export const SLOT_SIZE = 24 * PIXEL;
@@ -32,10 +31,7 @@ class WeaponSlotElement extends UIElement {
         const iconSize = Math.min(w, h) - 2 * ICON_INSET;
         const weapon = this.playerWeapon?.weapon;
 
-        const icon = weapon?.icon != null ? Sprites.getInstance().getSprite(weapon.icon) : null;
-        graphics.imageSmoothing = false;
-        if (icon) graphics.drawSprite(icon, iconX, iconY, iconSize, iconSize);
-        else if (weapon) drawWeaponIcon(graphics, weapon.name, iconX, iconY, iconSize);
+        if (weapon) renderWeaponIcon(graphics, weapon, iconX, iconY, iconSize);
 
         // Anchored to the bottom: full right after a volley, shrinking down to nothing.
         const progress = weapon ? this.playerWeapon.cooldownProgress : 0;
