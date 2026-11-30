@@ -54,10 +54,10 @@ class HeartPickupPrefab extends Prefab {
     }
 }
 
-// pickup_001_heart.png: 3 columns and 6 rows of 32 px cells, counted row by row; the full heart
+// pickup_hearts.png: 3 columns and 6 rows of 32 px cells, counted row by row; the full heart
 // is cell 0, the half heart cell 1 and the double heart cell 8. Each rect is cropped to the
 // heart inside its cell.
-const HEART_SHEET = "assets/sprites/pickup_001_heart.png";
+const HEART_SHEET = "assets/sprites/pickup_hearts.png";
 const HEART_CELL = 32;
 const HEART_COLUMNS = 3;
 
@@ -79,7 +79,7 @@ class KeyPrefab extends Prefab {
     constructor() {
         super("Key", SpriteRenderer, SheetSprite, Rigidbody, Collider, Pickup);
         this.tag = "pickup";
-        useSprite(this, "key", "assets/sprites/key.png", 14, 20);
+        useSprite(this, "key", "assets/sprites/pickup_key.png", 14, 20);
         ItemBody.setup(this, { mass: 0.4, radius: Math.min(this.transform.scale.x, this.transform.scale.y) / 2 });
 
         this.getComponent(Pickup).onCollect = (_, playerState) => { playerState.keys++; };
@@ -136,5 +136,5 @@ class ChestPrefab extends Prefab {
     }
 }
 
-export const CommonChest = new ChestPrefab("Chest", "chest", "assets/sprites/chest.png", false);
-export const LockedChest = new ChestPrefab("Locked Chest", "lockedChest", "assets/sprites/locked_chest.png", true);
+export const CommonChest = new ChestPrefab("Chest", "chest", "assets/sprites/pickup_chest.png", false);
+export const LockedChest = new ChestPrefab("Locked Chest", "lockedChest", "assets/sprites/pickup_chest_locked.png", true);

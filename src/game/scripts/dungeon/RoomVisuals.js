@@ -1,7 +1,7 @@
 import Sprites from "../../../engine/assets/Sprites.js";
 import Vector2 from "../../../engine/math/Vector2.js";
 
-// One corner of a room in room.png, in sprite pixels. Drawn at this size times ROOM_ART_SCALE_X and ROOM_ART_SCALE_Y.
+// One corner of a room in room_walls.png, in sprite pixels. Drawn at this size times ROOM_ART_SCALE_X and ROOM_ART_SCALE_Y.
 export const ROOM_ART_SIZE = Object.freeze(new Vector2(234, 156));
 const WALL_SIZE = ROOM_ART_SIZE;
 
@@ -28,7 +28,7 @@ export function isWallStyle(style) {
 export function loadRoomWallSprites() {
     wallSpritesPromise ??= (async () => {
         const sprites = Sprites.getInstance();
-        const sheet = await sprites.loadSpriteSheet("assets/sprites/room.png", "RoomSheet");
+        const sheet = await sprites.loadSpriteSheet("assets/sprites/room_walls.png", "RoomSheet");
         return Object.fromEntries(
             Object.entries(WALL_CLIPS).map(([style, position]) => [
                 style,

@@ -28,10 +28,10 @@ export function spriteName(path, position, size) {
 }
 
 // ---- The item sheet ----------------------------------------------------------------------
-// isaac_items.png, the rect (0, 0) (640, 896) sliced in 20 columns and 28 rows of 32 px; an
+// items.png, the rect (0, 0) (640, 896) sliced in 20 columns and 28 rows of 32 px; an
 // item's index counts the cells row by row from the top-left (items/sprites.txt).
 
-const ITEM_SHEET = "assets/sprites/isaac_items.png";
+const ITEM_SHEET = "assets/sprites/items.png";
 const ITEM_COLUMNS = 20;
 const ITEM_CELL = 32;
 

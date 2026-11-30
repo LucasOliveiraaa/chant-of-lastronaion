@@ -6,9 +6,9 @@ import Sprites from "../../../engine/assets/Sprites.js";
 export const ICON_PIXELS = 12;
 
 const WEAPON_ICON_SPRITES = {
-    "guitar-icon": "assets/sprites/violão.png",
-    "drum-icon": "assets/sprites/tambor.png",
-    "flute-icon": "assets/sprites/flauta.png",
+    "guitar-icon": "assets/sprites/weapon_guitar.png",
+    "drum-icon": "assets/sprites/weapon_drum.png",
+    "flute-icon": "assets/sprites/weapon_flute.png",
 };
 
 /** Loads each weapon's icon image and registers its sprite under `<weapon>-icon`. */

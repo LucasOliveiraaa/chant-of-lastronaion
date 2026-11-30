@@ -22,7 +22,7 @@ function createHeart() {
 export class HeartsManager extends Component {
     async start() {
         const sprites = Sprites.getInstance();
-        const sheet = await sprites.loadSpriteSheet("assets/sprites/hearts.png");
+        const sheet = await sprites.loadSpriteSheet("assets/sprites/ui_hearts.png");
         const sps = sprites.sliceSpriteSheet(sheet, 4, 7);
 
         this.full = sps[0];

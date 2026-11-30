@@ -30,7 +30,7 @@ const MAXED = "#f0a040";
 const OUTLINE = "#000000";
 
 // The key sprite at its own size, centered in its row.
-const KEY_ICON = { path: "assets/sprites/key.png", position: Vector2.zero(), size: new Vector2(14, 20) };
+const KEY_ICON = { path: "assets/sprites/pickup_key.png", position: Vector2.zero(), size: new Vector2(14, 20) };
 
 /**
  * The rows: [label, points, color]. Points are the stat points (STATS in Config.js), not the

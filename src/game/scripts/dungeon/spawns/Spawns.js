@@ -85,8 +85,8 @@ export { ItemPrefabs, RandomItem } from "../../items/ItemPool.js";
 export { GuitarPickup, DrumPickup, FlutePickup } from "../../weapons/WeaponPickups.js";
 
 // Leads up to the next floor: a ladder into an opening in the ceiling (assets/sprites/
-// ladder.png, 32 x 48 px), one tile wide. An exit chamber (kind "exit") needs one.
-const LADDER_SPRITE = { path: "assets/sprites/ladder.png", position: new Vector2(0, 0), size: new Vector2(32, 48) };
+// prop_ladder.png, 32 x 48 px), one tile wide. An exit chamber (kind "exit") needs one.
+const LADDER_SPRITE = { path: "assets/sprites/prop_ladder.png", position: new Vector2(0, 0), size: new Vector2(32, 48) };
 
 class StairsPrefab extends Prefab {
     constructor() {
@@ -106,7 +106,7 @@ export const Stairs = new StairsPrefab();
 
 // The end of the temple, behind the last boss: touching it ends the game. A statue chamber
 // (kind "statue") needs one.
-const STATUE_SPRITE = { path: "assets/sprites/leviathan.png", position: new Vector2(30, 11), size: new Vector2(88, 92) };
+const STATUE_SPRITE = { path: "assets/sprites/prop_leviathan_statue.png", position: new Vector2(30, 11), size: new Vector2(88, 92) };
 const STATUE_WIDTH = 2 * TILE_WIDTH;
 
 class StatuePrefab extends Prefab {

@@ -225,9 +225,9 @@ export class ProjectilePrefab extends Prefab {
     }
 }
 
-// A note of assets/sprites/notes.png: 0 the player's (gold), 1 the phantom's (violet).
+// A note of assets/sprites/projectile_notes.png: 0 the player's (gold), 1 the phantom's (violet).
 export function noteSprite(index) {
-    return { path: "assets/sprites/notes.png", position: new Vector2(16 * index, 0), size: new Vector2(16, 16) };
+    return { path: "assets/sprites/projectile_notes.png", position: new Vector2(16 * index, 0), size: new Vector2(16, 16) };
 }
 
 export const EnemyProjectile = new ProjectilePrefab("EnemyProjectile", {

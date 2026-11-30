@@ -3,10 +3,10 @@ import Sprites from "../../../../engine/assets/Sprites.js";
 import Vector2 from "../../../../engine/math/Vector2.js";
 import SpriteRenderer from "../../../../engine/rendering/SpriteRenderer.js";
 
-export const ROCK_SHEET_PATH = "assets/sprites/rocks_basement.png";
+export const ROCK_SHEET_PATH = "assets/sprites/prop_rocks.png";
 const CELL_SIZE = 32;
 
-// Common brown rock cells [col, row] in rocks_basement.png (256x256, 32x32 grid):
+// Common brown rock cells [col, row] in prop_rocks.png (256x256, 32x32 grid):
 // - Singles (1x1): three common boulders in row 0
 // - Horizontal pair (2x1): connected left/right boulders in row 7
 // - Vertical pair (1x2): connected top/bottom boulders in rows 5-6
@@ -39,7 +39,7 @@ function cellKey(col, row) {
     return `${col},${row}`;
 }
 
-/** Loads rocks_basement.png and defines sprites for every common rock tile once. */
+/** Loads prop_rocks.png and defines sprites for every common rock tile once. */
 export function loadRockSprites() {
     rockSpritesPromise ??= (async () => {
         const sprites = Sprites.getInstance();
@@ -67,7 +67,7 @@ export function loadRockSprites() {
 
 /**
  * Given rock spawn points `{ x, y, index }`, picks a `[col, row]` cell in
- * `rocks_basement.png` for each `index` so adjacent rocks form 2x2 blocks,
+ * `prop_rocks.png` for each `index` so adjacent rocks form 2x2 blocks,
  * 2x1 horizontal pairs, or 1x2 vertical pairs before falling back to 1x1 singles.
  * @returns {Map<number, [number, number]>}
  */
@@ -155,7 +155,7 @@ function pickSingleCell(x, y) {
     return SINGLE_CELLS[hash % SINGLE_CELLS.length];
 }
 
-// Assigns a common rock sprite cell from rocks_basement.png to this object's SpriteRenderer.
+// Assigns a common rock sprite cell from prop_rocks.png to this object's SpriteRenderer.
 export class RockSprite extends Component {
     col = 0;
     row = 0;

@@ -11,10 +11,10 @@ import { HUD_TAG } from "./Hud.js";
 
 // The boss health bar: bottom-center, one bar per living boss, stacked upwards, no names.
 //
-// ui_bosshealthbar_rush.png is a 64x32 sheet; the bar is in rows 5 to 24. It's drawn in three
+// ui_boss_health_bar.png is a 64x32 sheet; the bar is in rows 5 to 24. It's drawn in three
 // slices so it can be any width: the left cap (the skull and the bar's start), one middle
 // column repeated as many times as needed, and the right cap (the bar's rounded end).
-const SHEET = "assets/sprites/ui_bosshealthbar_rush.png";
+const SHEET = "assets/sprites/ui_boss_health_bar.png";
 const SHEET_WIDTH = 64;
 const TOP = 5;
 const HEIGHT = 20;

@@ -39,19 +39,19 @@ function standard(path, rows, { attack = even(4), extra = {} } = {}) {
 }
 
 export const ENEMY_SHEETS = {
-    zombie: standard("assets/sprites/zumbi.png", [[24, 210], [232, 416], [416, 620], [642, 825], [841, 1021]]),
+    zombie: standard("assets/sprites/enemy_zombie.png", [[24, 210], [232, 416], [416, 620], [642, 825], [841, 1021]]),
 
-    skeleton: standard("assets/sprites/skeleton.png", [[27, 211], [211, 410], [425, 620], [633, 825], [827, 1016]], {
+    skeleton: standard("assets/sprites/enemy_skeleton.png", [[27, 211], [211, 410], [425, 620], [633, 825], [827, 1016]], {
         // The second frame's bone flies off to the right: cut before it.
         attack: [[0, 256], [256, 480], [552, 736], [768, 1024]],
     }),
 
-    ogre: standard("assets/sprites/orc.png", [[22, 225], [232, 423], [432, 640], [640, 840], [850, 1019]]),
+    ogre: standard("assets/sprites/enemy_ogre.png", [[22, 225], [232, 423], [432, 640], [640, 840], [850, 1019]]),
 
-    miniSkeleton: standard("assets/sprites/mini_skeleton.png", [[50, 185], [262, 391], [451, 602], [648, 833], [864, 1014]]),
+    miniSkeleton: standard("assets/sprites/enemy_mini_skeleton.png", [[50, 185], [262, 391], [451, 602], [648, 833], [864, 1014]]),
 
     ghost: (() => {
-        const sheet = standard("assets/sprites/phantom.png", [[22, 227], [235, 415], [439, 617], [632, 831], [831, 1015]]);
+        const sheet = standard("assets/sprites/enemy_ghost.png", [[22, 227], [235, 415], [439, 617], [632, 831], [831, 1015]]);
         const attackRow = [439, 617];
         // Its attack row holds three poses: casting, the laser, the dash. The laser pose is cut
         // at the hand: the game draws its own beam (a hazard across the room).
@@ -67,7 +67,7 @@ export const ENEMY_SHEETS = {
     skeletonKing: (() => {
         const rows = [[12, 163], [166, 311], [311, 470], [470, 635], [643, 840], [856, 1013]];
         return {
-            path: "assets/sprites/boss_skeleton.png",
+            path: "assets/sprites/enemy_skeleton_king.png",
             reference: rows[0][1] - rows[0][0],
             animations: {
                 idle: { frames: row(...rows[0], even(8)), fps: 8, loop: true },
@@ -87,4 +87,4 @@ export const ENEMY_SHEETS = {
 };
 
 // The skeleton's bone, in its attack row: its projectile.
-export const BONE_SPRITE = { path: "assets/sprites/skeleton.png", x: 482, y: 504, w: 69, h: 23 };
+export const BONE_SPRITE = { path: "assets/sprites/enemy_skeleton.png", x: 482, y: 504, w: 69, h: 23 };
