@@ -13,11 +13,11 @@ export const ROOM_ART_SCALE_Y = 1.08;
 
 // Developer dungeon: instead of the temple, a test room with every pickup, item and weapon
 // laid out on a white square, and one door to a room with both bosses. The player can't die.
-export const DEV_DUNGEON = false;
+export const DEV_DUNGEON = true;
 
 // Draws every collider and trigger (walls, doors, door barriers, player, enemies,
 // projectiles, items...). Turn off for production.
-export const DEBUG_VIEW = false;
+export const DEBUG_VIEW = true;
 
 // Seconds the camera takes to slide from one chamber to the next through a door.
 export const ROOM_TRANSITION_DURATION = 0.45;
