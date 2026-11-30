@@ -41,6 +41,8 @@ export const PLAYER_ACCELERATION_TIME = 0.08;
 export const PLAYER_STOP_TIME = 0.06;
 // Seconds of invulnerability after a hit (the player blinks).
 export const PLAYER_HIT_INVULNERABILITY = 0.8;
+// Seconds of invulnerability when entering a room.
+export const PLAYER_ROOM_ENTRY_INVULNERABILITY = 1;
 // Pixels per second the player is thrown back when hit.
 export const PLAYER_HIT_KNOCKBACK = 260;
 

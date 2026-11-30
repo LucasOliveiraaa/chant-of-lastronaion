@@ -1,7 +1,13 @@
 import Component from "../../../engine/core/Component.js";
 import Time from "../../../engine/core/Time.js";
 import Vector2 from "../../../engine/math/Vector2.js";
-import { PLAYER_HIT_INVULNERABILITY, PLAYER_HIT_KNOCKBACK, STAT_CAPS, DEV_DUNGEON } from "../Config.js";
+import {
+    PLAYER_HIT_INVULNERABILITY,
+    PLAYER_HIT_KNOCKBACK,
+    PLAYER_ROOM_ENTRY_INVULNERABILITY,
+    STAT_CAPS,
+    DEV_DUNGEON,
+} from "../Config.js";
 
 const BASE_MAX_HEALTH = 3;
 // What the stats start at; held items add to them (see recomputeStats).
@@ -219,6 +225,10 @@ export default class PlayerState extends Component {
         this.currentChamber = chamber;
         if (!chamber) return;
 
+        this.damageCooldownRemaining = Math.max(
+            this.damageCooldownRemaining,
+            PLAYER_ROOM_ENTRY_INVULNERABILITY,
+        );
         this.visitedChambers.add(chamber.instance);
         this.discoveredChambers.delete(chamber.instance);
     }
