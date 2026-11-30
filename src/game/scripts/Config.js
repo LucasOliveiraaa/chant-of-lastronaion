@@ -27,7 +27,7 @@ export const INTERACTABLE_RANGE = 50;
 // The view is seen from above at an angle: a projectile flies this many pixels above the
 // ground, so its collider sits that far below its sprite, on the ground, where the bodies'
 // colliders (at their feet) are. Shooters fire from that height above their collider.
-export const PROJECTILE_HEIGHT = 10;
+export const PROJECTILE_HEIGHT = 13;
 
 // ---- Player -----------------------------------------------------------------------------
 
