@@ -12,6 +12,10 @@ export type TextOptions = {
     /** Default "alphabetic". */
     baseline?: CanvasTextBaseline;
     maxWidth?: number;
+    /** Color of a border drawn around the letters. Default none. */
+    outline?: string;
+    /** Pixels of border outside the letters. Default 1. */
+    outlineWidth?: number;
 };
 
 /**
