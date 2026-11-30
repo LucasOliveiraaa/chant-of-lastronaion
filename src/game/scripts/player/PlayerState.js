@@ -5,28 +5,13 @@ import {
     PLAYER_HIT_INVULNERABILITY,
     PLAYER_HIT_KNOCKBACK,
     PLAYER_ROOM_ENTRY_INVULNERABILITY,
-    STAT_CAPS,
+    STATS,
     DEV_DUNGEON,
 } from "../Config.js";
 
 const BASE_MAX_HEALTH = 3;
-// What the stats start at; held items add to them (see recomputeStats).
-const BASE_STATS = Object.freeze({ speed: 1, attack: 1, range: 1, luck: 0, damageTaken: 1 });
-// Speed can't make the player crawl or fly.
-const MIN_SPEED = 0.4;
-const MAX_SPEED = 2;
 // How fast a hit's knockback fades (per second).
 const KNOCKBACK_DECAY = 9;
-
-/**
- * Diminishing returns above `base`: approaches `cap` but never reaches it, the first bonus
- * counting almost fully. At or below the base (penalties) the value counts as it is.
- */
-function softCap(value, base, cap) {
-    if (!(cap > base) || value <= base) return value;
-    const room = cap - base;
-    return base + room * (1 - Math.exp(-(value - base) / room));
-}
 
 export default class PlayerState extends Component {
     // ---- Health ----------------------------------------------------------
@@ -53,8 +38,10 @@ export default class PlayerState extends Component {
 
     // ---- Stats and inventory -------------------------------------------------
     // The multipliers above and `luck` come from the held items: recomputeStats() adds the
-    // items' stats to BASE_STATS (speed, attack = damageDealtMultiplier, range, luck,
-    // damageTaken).
+    // items' stat points to each stat's base, caps them at its max and converts them with its
+    // toValue (STATS in Config.js). `statPoints` keeps the points (speed, attack =
+    // damageDealtMultiplier, range, luck, damageTaken), which the HUD shows.
+    statPoints = Object.fromEntries(Object.entries(STATS).map(([stat, { base }]) => [stat, base]));
 
     // Raises every drop's luck roll (items/Luck.js), 0 to 10.
     luck = 0;
@@ -150,20 +137,22 @@ export default class PlayerState extends Component {
     }
 
     recomputeStats() {
-        const total = { ...BASE_STATS };
+        const points = Object.fromEntries(Object.entries(STATS).map(([stat, { base }]) => [stat, base]));
         const flags = { luckyFoot: 0, luckyToe: 0, magnet: 0, compass: 0 };
         for (const item of this.items) {
-            for (const [stat, value] of Object.entries(item.stats ?? {})) total[stat] += value;
+            for (const [stat, value] of Object.entries(item.stats ?? {})) {
+                if (stat in points) points[stat] += value;
+            }
             for (const flag of item.flags ?? []) flags[flag] = (flags[flag] ?? 0) + 1;
         }
+        for (const stat in points) points[stat] = Math.min(STATS[stat].max, points[stat]);
+        this.statPoints = points;
 
-        // Bonuses with diminishing returns up to STAT_CAPS (Config.js).
-        this.speedMultiplier = Math.min(MAX_SPEED, Math.max(MIN_SPEED, softCap(total.speed, BASE_STATS.speed, STAT_CAPS.speed)));
-        this.damageDealtMultiplier = Math.max(0.1, softCap(total.attack, BASE_STATS.attack, STAT_CAPS.attack));
-        this.rangeMultiplier = Math.max(0.25, softCap(total.range, BASE_STATS.range, STAT_CAPS.range));
-        this.damageTakenMultiplier = Math.max(0, total.damageTaken);
-        // Luck adds up plainly; past the cap it does nothing (items/Luck.js clamps it too).
-        this.luck = Math.min(STAT_CAPS.luck, total.luck);
+        this.speedMultiplier = STATS.speed.toValue(points.speed);
+        this.damageDealtMultiplier = STATS.attack.toValue(points.attack);
+        this.rangeMultiplier = STATS.range.toValue(points.range);
+        this.damageTakenMultiplier = STATS.damageTaken.toValue(points.damageTaken);
+        this.luck = STATS.luck.toValue(points.luck);
         Object.assign(this, flags);
     }
 
