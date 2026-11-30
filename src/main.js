@@ -16,6 +16,7 @@ import { ItemSelection } from "./game/scripts/gui/ItemSelection.js";
 import { Stats } from "./game/scripts/gui/Stats.js";
 import { HeldItems } from "./game/scripts/gui/HeldItems.js";
 import { Notices } from "./game/scripts/gui/Notices.js";
+import { BossBar } from "./game/scripts/gui/BossBar.js";
 import { GameFlow } from "./game/scripts/GameFlow.js";
 import { createHud } from "./game/scripts/gui/Hud.js";
 import Collider from "./engine/physics/Collider.js";
@@ -39,6 +40,7 @@ async function main() {
     GameObject.instantiate(WeaponSlot);
     GameObject.instantiate(Stats);
     GameObject.instantiate(HeldItems);
+    GameObject.instantiate(BossBar);
     GameObject.instantiate(Notices);
     GameObject.instantiate(ItemSelection);
     GameObject.instantiate(Camera);
