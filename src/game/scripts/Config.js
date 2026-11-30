@@ -27,7 +27,7 @@ export const INTERACTABLE_RANGE = 50;
 // The view is seen from above at an angle: a projectile flies this many pixels above the
 // ground, so its collider sits that far below its sprite, on the ground, where the bodies'
 // colliders (at their feet) are. Shooters fire from that height above their collider.
-export const PROJECTILE_HEIGHT = 10;
+export const PROJECTILE_HEIGHT = 13;
 
 // ---- Player -----------------------------------------------------------------------------
 
@@ -41,6 +41,8 @@ export const PLAYER_ACCELERATION_TIME = 0.08;
 export const PLAYER_STOP_TIME = 0.06;
 // Seconds of invulnerability after a hit (the player blinks).
 export const PLAYER_HIT_INVULNERABILITY = 0.8;
+// Seconds of invulnerability when entering a room.
+export const PLAYER_ROOM_ENTRY_INVULNERABILITY = 1;
 // Pixels per second the player is thrown back when hit.
 export const PLAYER_HIT_KNOCKBACK = 260;
 
@@ -53,14 +55,20 @@ export const ENEMY_HIT_KNOCKBACK = 170;
 // increase (floor 2 x1.075). Summoned minions too.
 export const FLOOR_DIFFICULTY_MULTIPLIER = 1.3;
 
-// ---- Stat caps --------------------------------------------------------------------------
-// Items add to the stats with diminishing returns: the first bonus counts almost fully, then
-// each one less, never past the cap. Penalties (below the base) count fully.
-export const STAT_CAPS = {
-    speed: 1.7,
-    attack: 3,
-    range: 1.8,
-    luck: 10,
+// ---- Stats ------------------------------------------------------------------------------
+// Stats are whole points: the player starts at `base`, items add or remove points (their
+// `stats` in items/ItemPool.js), and points never go past `max` (the HUD paints a stat at its
+// max in orange). Penalties can take a stat below its base. The HUD shows the points;
+// `toValue(points)` turns them into what the game uses:
+//   speed, attack, range: multipliers of walking speed, weapon damage and weapon range.
+//   luck: the luck value of drop rolls (items/Luck.js), 0 to 10.
+//   damageTaken: multiplier of the damage the player receives (shown only when not at base).
+export const STATS = {
+    luck: { base: 0, max: 10, toValue: points => Math.max(0, points) },
+    speed: { base: 1, max: 6, toValue: points => Math.max(0.4, 1 + (points - 1) * 0.15) },
+    attack: { base: 1, max: 7, toValue: points => Math.max(0.1, 1 + (points - 1) * 0.33) },
+    range: { base: 1, max: 6, toValue: points => Math.max(0.25, 1 + (points - 1) * 0.16) },
+    damageTaken: { base: 0, max: 4, toValue: points => Math.max(0, 1 + points) },
 };
 // Heart containers can't go past this.
 export const MAX_HEART_CONTAINERS = 8;

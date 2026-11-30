@@ -6,45 +6,54 @@ import RectTransform from "../../../engine/ui/RectTransform.js";
 import UIElement from "../../../engine/ui/UIElement.js";
 import PlayerState from "../player/PlayerState.js";
 import { loadSheetSprite } from "../items/SheetSprite.js";
-import { PIXEL_FONT } from "../Config.js";
-import { PIXEL, PANEL_BG, drawPanelFrame } from "./Minimap.js";
+import { PIXEL_FONT, STATS } from "../Config.js";
+import { PIXEL } from "./Minimap.js";
 import { SLOT_MARGIN, SLOT_SIZE } from "./WeaponSlot.js";
 import { HUD_TAG } from "./Hud.js";
 
-const FONT = `8px ${PIXEL_FONT}`;
-const KEY_FONT = `16px ${PIXEL_FONT}`;
-const PADDING = 4 * PIXEL;
-const ROW_HEIGHT = 5 * PIXEL;
+// Smaller than the pixel font's 8 px grid, so not pixel-crisp; the outline keeps it legible.
+const FONT = `6px ${PIXEL_FONT}`;
+const KEY_FONT = `bold 16px ${PIXEL_FONT}`;
+const ROW_HEIGHT = 4 * PIXEL;
 const KEY_ROW_HEIGHT = 8 * PIXEL;
-// Fits "Dano recebido  0.00" in the 8 px font.
-const WIDTH = 56 * PIXEL;
+// Between the keys and the stats.
+const KEY_GAP = 4 * PIXEL;
+// Fits a 4-letter label and a 2-digit value: the values are right-aligned at this width.
+const WIDTH = 16 * PIXEL;
 
-const LABEL = "#8d8676";
-const VALUE = "#f2ead3";
+const LABEL = "rgba(255, 255, 255, 0.6)";
+const VALUE = "#ffffff";
 const BETTER = "#9ad37b";
 const WORSE = "#e0705f";
+const MAXED = "#f0a040";
+// A 1 px border around every text, so it reads on any floor.
+const OUTLINE = "#000000";
 
 // The key sprite at its own size, centered in its row.
-const KEY_ICON = { path: "assets/sprites/key.png", position: Vector2.zero(), size: new Vector2(14, 20) };
+const KEY_ICON = { path: "assets/sprites/pickup_key.png", position: Vector2.zero(), size: new Vector2(14, 20) };
 
 /**
- * The rows: [label, value text, comparison with the base value (> 0 better, < 0 worse)].
+ * The rows: [label, points, color]. Points are the stat points (STATS in Config.js), not the
+ * values they convert to.
  * @param {PlayerState} state
  */
 function statRows(state) {
-    const multiplier = (value, base = 1) => [value.toFixed(2), Math.sign(Math.round((value - base) * 100))];
+    const points = state.statPoints;
+    const row = (label, stat, worseIsMore = false) => {
+        const { base, max } = STATS[stat];
+        const value = points[stat];
+        const sign = Math.sign(value - base) * (worseIsMore ? -1 : 1);
+        const color = value >= max ? MAXED : sign > 0 ? BETTER : sign < 0 ? WORSE : VALUE;
+        return [label, String(value), color];
+    };
     const rows = [
-        ["Sorte", ...multiplier(state.luck, 0)],
-        ["Velocidade", ...multiplier(state.speedMultiplier)],
-        ["Ataque", ...multiplier(state.damageDealtMultiplier)],
-        ["Alcance", ...multiplier(state.rangeMultiplier)],
+        row("Sort", "luck"),
+        row("Vel", "speed"),
+        row("Atq", "attack"),
+        row("Alc", "range"),
     ];
-    rows[0][1] = Number.isInteger(state.luck) ? String(state.luck) : state.luck.toFixed(1);
     // Only when an item changed it: more damage taken is worse.
-    if (state.damageTakenMultiplier !== 1) {
-        const [text, sign] = multiplier(state.damageTakenMultiplier);
-        rows.push(["Dano recebido", text, -sign]);
-    }
+    if (points.damageTaken !== STATS.damageTaken.base) rows.push(row("Dano", "damageTaken", true));
     return rows;
 }
 
@@ -53,23 +62,13 @@ class StatsElement extends UIElement {
     playerState = null;
     keyIcon = null;
 
-    get panelHeight() {
-        const rows = this.playerState ? statRows(this.playerState).length : 0;
-        return 2 * PADDING + KEY_ROW_HEIGHT + PIXEL + rows * ROW_HEIGHT;
-    }
-
     render(graphics) {
         const state = this.playerState;
         if (!state) return;
 
-        const { x, y } = this.rect;
-        const w = WIDTH;
-        const h = this.panelHeight;
-        graphics.fillRect(x, y, w, h, PANEL_BG);
-
-        const left = x + PADDING;
-        const right = x + w - PADDING;
-        let top = y + PADDING;
+        const { x: left, y } = this.rect;
+        const right = left + WIDTH;
+        let top = y;
 
         // Keys: the icon and the count, bigger than the stats.
         if (this.keyIcon !== null) {
@@ -77,21 +76,19 @@ class StatsElement extends UIElement {
             graphics.imageSmoothing = false;
             graphics.drawSprite(this.keyIcon, left, top + Math.round((KEY_ROW_HEIGHT - iconH) / 2), iconW, iconH);
         }
-        graphics.drawText(`x${state.keys}`, left + 6 * PIXEL, Math.round(top + KEY_ROW_HEIGHT / 2 + PIXEL / 2), {
-            font: KEY_FONT, color: VALUE, baseline: "middle",
+        graphics.drawText(String(state.keys), left + 6 * PIXEL, Math.round(top + KEY_ROW_HEIGHT / 2 + PIXEL / 2), {
+            font: KEY_FONT, color: VALUE, baseline: "middle", outline: OUTLINE,
         });
-        top += KEY_ROW_HEIGHT + PIXEL;
+        top += KEY_ROW_HEIGHT + KEY_GAP;
 
-        for (const [label, value, sign] of statRows(state)) {
+        for (const [label, value, color] of statRows(state)) {
             const middle = Math.round(top + ROW_HEIGHT / 2);
-            graphics.drawText(label, left, middle, { font: FONT, color: LABEL, baseline: "middle" });
+            graphics.drawText(label, left, middle, { font: FONT, color: LABEL, baseline: "middle", outline: OUTLINE });
             graphics.drawText(value, right, middle, {
-                font: FONT, color: sign > 0 ? BETTER : sign < 0 ? WORSE : VALUE, align: "right", baseline: "middle",
+                font: FONT, color, align: "right", baseline: "middle", outline: OUTLINE,
             });
             top += ROW_HEIGHT;
         }
-
-        drawPanelFrame(graphics, x, y, w, h);
     }
 }
 

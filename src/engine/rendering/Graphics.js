@@ -155,12 +155,25 @@ export default class Graphics {
         this.#ctx.drawImage(image, x, y, width, height);
     }
 
-    drawText(text, x, y, { font = "16px sans-serif", color = "#000000", align = "left", baseline = "alphabetic", maxWidth } = {}) {
+    drawText(text, x, y, {
+        font = "16px sans-serif", color = "#000000", align = "left", baseline = "alphabetic", maxWidth,
+        outline, outlineWidth = 1,
+    } = {}) {
         this.#set("font", font);
         this.#set("fillStyle", color);
         this.#set("textAlign", align);
         this.#set("textBaseline", baseline);
 
+        // The stroke is centered on the glyph edges and the fill covers its inner half, so a
+        // stroke twice as wide leaves `outlineWidth` pixels outside the letters.
+        if (outline) {
+            this.#stroke(outline, outlineWidth * 2);
+            // Round joins: sharp corners spike out of the glyphs. Back to the default after.
+            this.#set("lineJoin", "round");
+            if (maxWidth === undefined) this.#ctx.strokeText(text, x, y);
+            else this.#ctx.strokeText(text, x, y, maxWidth);
+            this.#set("lineJoin", "miter");
+        }
         if (maxWidth === undefined) this.#ctx.fillText(text, x, y);
         else this.#ctx.fillText(text, x, y, maxWidth);
     }

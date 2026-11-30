@@ -10,7 +10,7 @@ import { TILE_WIDTH } from "../../Config.js";
 
 const DOOR_SPRITES = {
     normal: {
-        path: "assets/sprites/normaldoor.png",
+        path: "assets/sprites/door_normal.png",
         sheetName: "NormalDoorSheet",
         frames: [
             ["NormalDoorFrame", new Vector2(7, 8)],
@@ -24,7 +24,7 @@ const DOOR_SPRITES = {
         lockedRight: { name: "NormalDoorLockedRightPlate", position: new Vector2(71, 102) },
     },
     boss: {
-        path: "assets/sprites/bossroomdoor.png",
+        path: "assets/sprites/door_boss.png",
         sheetName: "BossDoorSheet",
         frames: [
             ["BossDoorFrame", new Vector2(1, 2)],

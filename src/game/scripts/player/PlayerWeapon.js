@@ -4,6 +4,7 @@ import Input from "../../../engine/input/Input.js";
 import PlayerState from "./PlayerState.js";
 import Projectile from "../combat/Projectile.js";
 import { generateProjectilePattern } from "../weapons/AreaOfEffect.js";
+import Vector2 from "../../../engine/math/Vector2.js";
 
 // Degrees applied to the weapon's profile (north forward); positive is clockwise.
 const AIM_ROTATIONS = { ArrowUp: 0, ArrowRight: 90, ArrowDown: 180, ArrowLeft: -90 };
@@ -64,7 +65,7 @@ export default class PlayerWeapon extends Component {
             weapon.projectileRadius
         );
 
-        const origin = this.gameObject.transform.worldCenter;
+        const origin = this.gameObject.transform.worldCenter.add(new Vector2(0, -5));
         const hitTargets = new Set();
 
         return pattern.map(({ direction, distance }) => Projectile.spawn(weapon.projectile, origin, {

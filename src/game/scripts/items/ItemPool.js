@@ -20,9 +20,9 @@ import { RunStats } from "../RunStats.js";
 // Every item (items/sprites.txt). An item is taken by walking into it, except demonic items:
 // those are taken with F in their range, and the player pushes them around until then.
 //
-// A held item stays in the inventory (shown on the right of the screen): its `stats` add to
-// the player's (speed, attack, range, luck, damageTaken; PlayerState.recomputeStats) and its
-// `flags` turn on what other code checks (luckyFoot, luckyToe, magnet, compass). An item that
+// A held item stays in the inventory (shown on the right of the screen): its `stats` are whole
+// points added to the player's (speed, attack, range, luck, damageTaken; STATS in Config.js,
+// PlayerState.recomputeStats) and its `flags` turn on what other code checks (luckyFoot, luckyToe, magnet, compass). An item that
 // isn't held only does its `onPickup` and is gone.
 //
 // rarity: how lucky a roll must be for the item to drop (ITEM_RARITY_LUCK in Config.js).
@@ -77,9 +77,9 @@ const DEFINITIONS = [
         index: 20, rarity: RARITY.UNCOMMON, held: true,
         // The minimap shows every room, on this floor and the next.
         flags: ["compass"] },
-    { id: "coffee", name: "Café", description: "Velocidade +0.3",
+    { id: "coffee", name: "Café", description: "Velocidade +1",
         index: 65, rarity: RARITY.COMMON, held: true,
-        stats: { speed: 0.3 } },
+        stats: { speed: 1 } },
     { id: "hourglass", name: "Ampulheta", description: "Os inimigos desaceleram",
         index: 62, rarity: RARITY.UNCOMMON, held: false,
         onPickup: () => slowEnemies(10) },
@@ -87,9 +87,9 @@ const DEFINITIONS = [
         index: 51, rarity: RARITY.COMMON, held: true,
         // Pickups the player can take slide toward them (items/ItemBody.js).
         flags: ["magnet"] },
-    { id: "dogfood", name: "Ração", description: "Ataque +1.5",
+    { id: "dogfood", name: "Ração", description: "Ataque +2",
         index: 23, rarity: RARITY.RARE, held: true,
-        stats: { attack: 1.5 } },
+        stats: { attack: 2 } },
     { id: "demonicDice", name: "Dado Demoníaco", description: "Re-rola todos os itens que você tem",
         index: 162, rarity: RARITY.DEMONIC, held: false,
         onPickup: context => rerollHeldItems(context) },
@@ -104,9 +104,9 @@ const DEFINITIONS = [
         } },
     { id: "diceOfOnes", name: "Dado de Uns", description: "Não faz nada",
         index: 471, rarity: RARITY.COMMON, held: true },
-    { id: "razorBlade", name: "Lâmina", description: "Ataque +0.5, ao preço de sangue",
+    { id: "razorBlade", name: "Lâmina", description: "Ataque +1, ao preço de sangue",
         index: 182, rarity: RARITY.UNCOMMON, held: true,
-        stats: { attack: 0.5 },
+        stats: { attack: 1 },
         onPickup: ({ playerState }) => playerState.loseHealth(0.5) },
     { id: "devilDeal", name: "Pacto com Luiznaion", description: "Tudo +2, resta um só coração",
         index: 226, rarity: RARITY.DEMONIC, held: true,
@@ -115,9 +115,9 @@ const DEFINITIONS = [
             playerState.maxHealth = 1;
             playerState.health = Math.min(playerState.health, 1);
         } },
-    { id: "target", name: "Alvo", description: "Alcance +1.5, velocidade -0.3",
+    { id: "target", name: "Alvo", description: "Alcance +2, velocidade -1",
         index: 368, rarity: RARITY.UNCOMMON, held: true,
-        stats: { range: 1.5, speed: -0.3 } },
+        stats: { range: 2, speed: -1 } },
     { id: "saculHeart", name: "Coração de Sacul", description: "Ataque +1, dano recebido +1",
         index: 114, rarity: RARITY.DEMONIC, held: true,
         stats: { attack: 1, damageTaken: 1 } },

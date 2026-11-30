@@ -7,6 +7,7 @@ import Collider from "../../../engine/physics/Collider.js";
 import Rigidbody from "../../../engine/physics/Rigidbody.js";
 import SolidRenderer from "../../../engine/rendering/SolidRenderer.js";
 import EnemyState from "../enemy/EnemyState.js";
+import { EnemyHitbox } from "../enemy/EnemyHitbox.js";
 import PlayerState from "../player/PlayerState.js";
 import ItemBody from "../items/ItemBody.js";
 import SpriteRenderer from "../../../engine/rendering/SpriteRenderer.js";
@@ -120,7 +121,8 @@ export default class Projectile extends Component {
         const other = collider.gameObject;
         if (!other || this.side === null || this.isDestroyed) return;
         // Doors, pickups and other projectiles don't stop it.
-        if (collider.isTrigger || other.getComponent(Projectile)) return;
+        const hitbox = other.getComponent(EnemyHitbox);
+        if ((collider.isTrigger && !hitbox) || other.getComponent(Projectile)) return;
 
         // Items on the floor are knocked along and let it through.
         const item = other.getComponent(ItemBody);
@@ -130,7 +132,7 @@ export default class Projectile extends Component {
         }
 
         const player = other.getComponent(PlayerState);
-        const enemy = other.getComponent(EnemyState);
+        const enemy = other.getComponent(EnemyState) ?? hitbox?.owner?.getComponent(EnemyState);
         const ally = this.side === Projectile.PLAYER ? player : enemy;
         const target = this.side === Projectile.PLAYER ? enemy : player;
 
@@ -223,9 +225,9 @@ export class ProjectilePrefab extends Prefab {
     }
 }
 
-// A note of assets/sprites/notes.png: 0 the player's (gold), 1 the phantom's (violet).
+// A note of assets/sprites/projectile_notes.png: 0 the player's (gold), 1 the phantom's (violet).
 export function noteSprite(index) {
-    return { path: "assets/sprites/notes.png", position: new Vector2(16 * index, 0), size: new Vector2(16, 16) };
+    return { path: "assets/sprites/projectile_notes.png", position: new Vector2(16 * index, 0), size: new Vector2(16, 16) };
 }
 
 export const EnemyProjectile = new ProjectilePrefab("EnemyProjectile", {

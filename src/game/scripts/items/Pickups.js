@@ -20,14 +20,17 @@ export function itemScale(key) {
     return Number.isFinite(scale) && scale > 0 ? scale : 1;
 }
 
-/** A prefab drawn from a whole image of `width` x `height` sprite pixels, scaled by ITEM_SCALES[key]. */
-function useSprite(prefab, key, path, width, height) {
+/**
+ * A prefab drawn from the `width` x `height` rect at (x, y) of an image (the whole image by
+ * default), scaled by ITEM_SCALES[key].
+ */
+function useSprite(prefab, key, path, width, height, x = 0, y = 0) {
     const scale = itemScale(key);
     prefab.transform.scale.set(Math.round(width * scale), Math.round(height * scale));
     prefab.getComponent(SpriteRenderer).imageSmoothing = false;
     Object.assign(prefab.getComponent(SheetSprite), {
         path,
-        position: Vector2.zero(),
+        position: new Vector2(x, y),
         size: new Vector2(width, height),
     });
 }
@@ -51,9 +54,23 @@ class HeartPickupPrefab extends Prefab {
     }
 }
 
-export const HalfHeart = new HeartPickupPrefab("Half Heart", "halfHeart", ["assets/sprites/half_heart.png", 16, 14], 0.5);
-export const Heart = new HeartPickupPrefab("Heart", "heart", ["assets/sprites/heart.png", 16, 13], 1);
-export const DoubleHeart = new HeartPickupPrefab("Double Heart", "doubleHeart", ["assets/sprites/double_heart.png", 24, 14], 2);
+// pickup_hearts.png: 3 columns and 6 rows of 32 px cells, counted row by row; the full heart
+// is cell 0, the half heart cell 1 and the double heart cell 8. Each rect is cropped to the
+// heart inside its cell.
+const HEART_SHEET = "assets/sprites/pickup_hearts.png";
+const HEART_CELL = 32;
+const HEART_COLUMNS = 3;
+
+/** The sprite args for the `width` x `height` heart at (x, y) inside cell `index`. */
+function heartSprite(index, x, y, width, height) {
+    const cellX = (index % HEART_COLUMNS) * HEART_CELL;
+    const cellY = Math.floor(index / HEART_COLUMNS) * HEART_CELL;
+    return [HEART_SHEET, width, height, cellX + x, cellY + y];
+}
+
+export const HalfHeart = new HeartPickupPrefab("Half Heart", "halfHeart", heartSprite(1, 7, 8, 16, 14), 0.5);
+export const Heart = new HeartPickupPrefab("Heart", "heart", heartSprite(0, 7, 9, 16, 13), 1);
+export const DoubleHeart = new HeartPickupPrefab("Double Heart", "doubleHeart", heartSprite(8, 4, 8, 24, 14), 2);
 
 // ---- Keys ------------------------------------------------------------------------------
 
@@ -62,7 +79,7 @@ class KeyPrefab extends Prefab {
     constructor() {
         super("Key", SpriteRenderer, SheetSprite, Rigidbody, Collider, Pickup);
         this.tag = "pickup";
-        useSprite(this, "key", "assets/sprites/key.png", 14, 20);
+        useSprite(this, "key", "assets/sprites/pickup_key.png", 14, 20);
         ItemBody.setup(this, { mass: 0.4, radius: Math.min(this.transform.scale.x, this.transform.scale.y) / 2 });
 
         this.getComponent(Pickup).onCollect = (_, playerState) => { playerState.keys++; };
@@ -119,5 +136,5 @@ class ChestPrefab extends Prefab {
     }
 }
 
-export const CommonChest = new ChestPrefab("Chest", "chest", "assets/sprites/chest.png", false);
-export const LockedChest = new ChestPrefab("Locked Chest", "lockedChest", "assets/sprites/locked_chest.png", true);
+export const CommonChest = new ChestPrefab("Chest", "chest", "assets/sprites/pickup_chest.png", false);
+export const LockedChest = new ChestPrefab("Locked Chest", "lockedChest", "assets/sprites/pickup_chest_locked.png", true);
