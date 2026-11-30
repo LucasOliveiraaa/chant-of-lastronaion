@@ -2,6 +2,9 @@ import World from "./engine/core/World.js";
 import GameObject from "./engine/core/GameObject.js";
 import Projectile, { EnemyProjectile } from "./game/scripts/combat/Projectile.js";
 import Vector2 from "./engine/math/Vector2.js";
+import { loadWeaponIconSheet } from "./game/scripts/weapons/WeaponIcons.js";
+import { loadPlayerSheets } from "./game/scripts/player/PlayerSprite.js";
+import { loadRockSprites } from "./game/scripts/dungeon/spawns/RockSprites.js";
 import { Player } from "./game/scripts/player/Player.js";
 import { Camera } from "./game/scripts/camera/Camera.js";
 import { Dungeon } from "./game/scripts/dungeon/Dungeon.js";
@@ -22,7 +25,10 @@ Collider.debugAll = DEBUG_VIEW;
 
 const canvas = document.getElementById("game");
 
+
+
 async function main() {
+    await Promise.all([loadWeaponIconSheet(), loadPlayerSheets(), loadRockSprites()]);
     const ui = new GameObject("UI", UICanvas);
     ui.tag = "ui";
     // Hearts, minimap, weapon slot, stats, held items and item prompts go in here (hidden on the screens).

@@ -16,6 +16,7 @@ import { dropRoomReward, dropLockedRoomReward } from "../../items/Loot.js";
 import { ROOM_REWARD_HEALTH_LUCK } from "../../Config.js";
 import { instantiateCentered } from "../../items/Drops.js";
 import { RunStats } from "../../RunStats.js";
+import { RockSprite, resolveRockLayout } from "../spawns/RockSprites.js";
 
 const ROOM_PIXEL_WIDTH = ROOM_WIDTH * TILE_WIDTH;
 const ROOM_PIXEL_HEIGHT = ROOM_HEIGHT * TILE_WIDTH;
@@ -370,12 +371,17 @@ export default class ChamberManager extends Component {
     }
 
     #spawnPoints(trigger) {
-        for (const { x, y, index, spawn, rotation } of this.blueprint.spawnPoints(trigger)) {
+        const points = this.blueprint.spawnPoints(trigger);
+        const rockLayout = resolveRockLayout(points.filter(point => point.spawn.prefab?.getComponent(RockSprite)));
+
+        for (const { x, y, index, spawn, rotation } of points) {
             if (this.consumedSpawns.has(index)) continue;
 
             const gameObject = spawn.create(this.spawnCenter(x, y));
             gameObject.transform.setParent(this.gameObject.transform, true);
             gameObject.transform.worldRotation = rotation;
+            const rockCell = rockLayout.get(index);
+            if (rockCell) gameObject.getComponent(RockSprite)?.setCell(rockCell[0], rockCell[1]);
             // Tougher on later floors (a saved health, restored below, wins).
             gameObject.getComponent(EnemyState)?.applyDifficulty();
             const saved = this.savedState?.live.get(index);

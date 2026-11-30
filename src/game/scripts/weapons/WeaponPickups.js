@@ -2,7 +2,6 @@ import Prefab from "../../../engine/core/Prefab.js";
 import Collider from "../../../engine/physics/Collider.js";
 import Rigidbody from "../../../engine/physics/Rigidbody.js";
 import Renderer from "../../../engine/rendering/Renderer.js";
-import Sprites from "../../../engine/assets/Sprites.js";
 import PlayerWeapon from "../player/PlayerWeapon.js";
 import Interactable from "../items/Interactable.js";
 import ItemBody from "../items/ItemBody.js";
@@ -10,23 +9,17 @@ import Pickup from "../items/Pickup.js";
 import { dropPrefab } from "../items/Drops.js";
 import { announce } from "../gui/Notices.js";
 import { itemScale } from "../items/Pickups.js";
-import { drawWeaponIcon, ICON_PIXELS } from "./WeaponIcons.js";
+import { renderWeaponIcon, ICON_PIXELS } from "./WeaponIcons.js";
 import { Guitar, Drum, Flute } from "./Weapons.js";
 
-// A weapon lying on the floor. Taken with F in its range, never on contact (the player pushes
-// it around until then). Taking one equips it, and the weapon held until then is left in its
-// place, so the choice can be changed. Weapons are never dropped as loot: chambers place them
-// (the first floor's start room offers all three).
 
 class WeaponIconRenderer extends Renderer {
     weapon = null;
 
     render(graphics) {
+        if (!this.weapon) return;
         const { scale } = this.gameObject.transform;
-        const icon = this.weapon?.icon != null ? Sprites.getInstance().getSprite(this.weapon.icon) : null;
-        graphics.imageSmoothing = false;
-        if (icon) graphics.drawSprite(icon, 0, 0, scale.x, scale.y);
-        else drawWeaponIcon(graphics, this.weapon?.name, 0, 0, Math.min(scale.x, scale.y));
+        renderWeaponIcon(graphics, this.weapon, 0, 0, scale.x, scale.y);
     }
 }
 

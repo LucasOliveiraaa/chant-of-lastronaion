@@ -8,6 +8,7 @@ import SpriteRenderer from "../../../../engine/rendering/SpriteRenderer.js";
 import EnemyState from "../../enemy/EnemyState.js";
 import Interactable from "../../items/Interactable.js";
 import { SheetSprite } from "../../items/SheetSprite.js";
+import { RockSprite } from "./RockSprites.js";
 import { instantiateCentered } from "../../items/Drops.js";
 import DungeonManager from "../DungeonManager.js";
 import { TILE_WIDTH } from "../../Config.js";
@@ -134,9 +135,10 @@ class PillarPrefab extends Prefab {
     spawnCategory = SpawnCategory.OBSTACLE;
 
     constructor() {
-        super("Pillar", SolidRenderer, Collider);
-        this.transform.scale.set(TILE_WIDTH - 4, TILE_WIDTH - 4);
-        this.getComponent(SolidRenderer).color = "#6E5A48";
+        super("Pillar", SpriteRenderer, RockSprite, Collider);
+        this.transform.scale.set(TILE_WIDTH, TILE_WIDTH);
+        this.getComponent(SpriteRenderer).imageSmoothing = false;
+        this.getComponent(Collider).size.set(TILE_WIDTH - 4, TILE_WIDTH - 4);
     }
 }
 
