@@ -11,10 +11,10 @@ import { HUD_TAG } from "./Hud.js";
 
 // The held items, faint, on the right of the screen under the minimap: rows of icons in
 // pickup order, right-aligned with the minimap.
-const ICON_SIZE = 16 * PIXEL;
+const ICON_SIZE = 8 * PIXEL;
 const GAP = 3 * PIXEL;
 const PER_ROW = Math.max(1, Math.floor((PANEL_SIZE + GAP) / (ICON_SIZE + GAP)));
-const OPACITY = 0.45;
+const OPACITY = 0.30;
 
 class HeldItemsElement extends UIElement {
     playerState = null;
