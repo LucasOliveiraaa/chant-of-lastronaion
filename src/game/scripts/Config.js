@@ -66,7 +66,7 @@ export const FLOOR_DIFFICULTY_MULTIPLIER = 1.3;
 export const STATS = {
     luck: { base: 0, max: 10, toValue: points => Math.max(0, points) },
     speed: { base: 1, max: 6, toValue: points => Math.max(0.4, 1 + (points - 1) * 0.15) },
-    attack: { base: 1, max: 7, toValue: points => Math.max(0.1, 1 + (points - 1) * 0.33) },
+    attack: { base: 1, max: 10, toValue: points => Math.max(0.1, 1 + (points - 1) * 0.33) },
     range: { base: 1, max: 6, toValue: points => Math.max(0.25, 1 + (points - 1) * 0.16) },
     damageTaken: { base: 0, max: 4, toValue: points => Math.max(0, 1 + points) },
 };
