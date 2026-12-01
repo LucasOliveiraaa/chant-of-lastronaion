@@ -16,9 +16,7 @@
 }
 
 body {
-    background:
-        radial-gradient(ellipse at top, #2a1f1a 0%, transparent 60%),
-        var(--night);
+    background: var(--night);
     color: var(--ink);
     font: 18px/1.7 Georgia, "Times New Roman", serif;
     min-height: 100vh;
