@@ -3,7 +3,7 @@ import { FLOOR_COUNT } from "../../Config.js";
 import { WALL_STYLES } from "../RoomVisuals.js";
 import {
     Zombie, Skeleton, Ogre, Ghost, SkeletonKing,
-    Heart, HalfHeart, Chest, LockedChest, RandomItem, Pillar, HalfWall, Stairs, Statue,
+    Heart, HalfHeart, Chest, LockedChest, RandomItem, Pillar, Stairs, Statue,
     GuitarPickup, DrumPickup, FlutePickup,
     DoubleHeart, Key, ItemPrefabs, WhiteSquare,
 } from "../spawns/Spawns.js";
@@ -70,10 +70,10 @@ CHAMBERS.add({
     weight: 0.2,
     wallStyle: WALL_STYLES.BLOODY_WALLS,
     spawns: [
-        { type: HalfWall, x: 4, y: 2, rotation: 270 },
-        { type: HalfWall, x: 9, y: 2 },
-        { type: HalfWall, x: 4, y: 6, rotation: 180 },
-        { type: HalfWall, x: 9, y: 6, rotation: 90 },
+        { type: Pillar, x: 4, y: 2, rotation: 270 },
+        { type: Pillar, x: 9, y: 2 },
+        { type: Pillar, x: 4, y: 6, rotation: 180 },
+        { type: Pillar, x: 9, y: 6, rotation: 90 },
         { type: Zombie, x: 2, y: 2 },
         { type: Skeleton, x: 11, y: 6 },
     ],
@@ -281,10 +281,10 @@ CHAMBERS.add({
     weight: 0.7,
     wallStyle: WALL_STYLES.CRACKED_BRICKS,
     spawns: [
-        { type: HalfWall, x: 6, y: 3 },
-        { type: HalfWall, x: 8, y: 3, rotation: 90 },
-        { type: HalfWall, x: 8, y: 5, rotation: 180 },
-        { type: HalfWall, x: 6, y: 5, rotation: 270 },
+        { type: Pillar, x: 6, y: 3 },
+        { type: Pillar, x: 8, y: 3, rotation: 90 },
+        { type: Pillar, x: 8, y: 5, rotation: 180 },
+        { type: Pillar, x: 6, y: 5, rotation: 270 },
         { type: Zombie, x: 2, y: 2 }, { type: Zombie, x: 12, y: 2 },
         { type: Zombie, x: 2, y: 6 }, { type: Zombie, x: 12, y: 6 },
     ],
@@ -334,8 +334,8 @@ CHAMBERS.add({
     floors: [2, 3],
     wallStyle: WALL_STYLES.ROPES,
     spawns: [
-        { type: HalfWall, x: 4, y: 2, rotation: 180 }, { type: HalfWall, x: 10, y: 2, rotation: 180 },
-        { type: HalfWall, x: 4, y: 6 }, { type: HalfWall, x: 10, y: 6 },
+        { type: Pillar, x: 4, y: 2, rotation: 180 }, { type: Pillar, x: 10, y: 2, rotation: 180 },
+        { type: Pillar, x: 4, y: 6 }, { type: Pillar, x: 10, y: 6 },
         { type: Skeleton, x: 4, y: 1 }, { type: Skeleton, x: 10, y: 7 },
         { type: Zombie, x: 3, y: 3 }, { type: Zombie, x: 11, y: 5 }, { type: Zombie, x: 7, y: 2 },
     ],
