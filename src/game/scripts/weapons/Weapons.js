@@ -32,7 +32,7 @@ export const Drum = new Weapon({
     shape: { n: 1, ne: 1, e: 1, se: 1, s: 1, sw: 1, w: 1, nw: 1 },
     projectile: PlayerProjectile,
     projectileSpeed: 280,
-    cooldown: 0.9,
+    cooldown: 0.25,
     coverageSpacing: 34,
     maxProjectiles: 12,
 });
